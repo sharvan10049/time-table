@@ -16,15 +16,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build debug APK
+      - name: Build both debug APKs (admin + teacher)
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleAdminDebug assembleTeacherDebug
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk Samay-Sarni.apk
+      - name: Rename APKs
+        run: |
+          mkdir out
+          cp app/build/outputs/apk/admin/debug/app-admin-debug.apk out/Samay-Sarni.apk
+          cp app/build/outputs/apk/teacher/debug/app-teacher-debug.apk out/Samay-Sarni-Shikshak.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Samay-Sarni-APK
-          path: Samay-Sarni.apk
+          name: Samay-Sarni-APKs
+          path: out/*.apk

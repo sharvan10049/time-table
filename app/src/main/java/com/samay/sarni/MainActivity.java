@@ -3,9 +3,14 @@ package com.samay.sarni;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -21,8 +26,14 @@ import java.util.Locale;
 
 /**
  * Thin WebView shell around the bundled single-file time table app
- * (app/src/main/assets/index.html). All data stays on the phone in the
+ * (src/<flavor>/assets/index.html). All data stays on the phone in the
  * WebView's localStorage; nothing is sent anywhere.
+ *
+ * Bridge methods used by the page (window.AndroidBridge):
+ *   saveFile(name, text)            -> "Save as" picker (text files: json, csv, html)
+ *   saveFileB64(name, base64, mime) -> "Save as" picker (binary files: docx, xlsx, zip)
+ *   printHtml(html, job, landscape) -> Android print dialog (printers or "Save as PDF")
+ *   shareText(text)                 -> share sheet (WhatsApp etc.)
  */
 public class MainActivity extends Activity {
 
@@ -32,8 +43,9 @@ public class MainActivity extends Activity {
     private static final int REQ_SAVE = 1002;
 
     private WebView web;
+    private WebView printWeb;
     private ValueCallback<Uri[]> pickCallback;
-    private String pendingText;
+    private byte[] pendingBytes;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -102,11 +114,11 @@ public class MainActivity extends Activity {
             return;
         }
         if (req == REQ_SAVE) {
-            String text = pendingText;
-            pendingText = null;
-            if (res == RESULT_OK && data != null && data.getData() != null && text != null) {
+            byte[] bytes = pendingBytes;
+            pendingBytes = null;
+            if (res == RESULT_OK && data != null && data.getData() != null && bytes != null) {
                 try (OutputStream os = getContentResolver().openOutputStream(data.getData(), "wt")) {
-                    os.write(text.getBytes(StandardCharsets.UTF_8));
+                    os.write(bytes);
                     os.flush();
                     toast(R.string.saved_ok);
                 } catch (Exception e) {
@@ -135,6 +147,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (printWeb != null) { printWeb.destroy(); printWeb = null; }
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }
@@ -146,30 +159,90 @@ public class MainActivity extends Activity {
         if (n.endsWith(".json")) return "application/json";
         if (n.endsWith(".csv")) return "text/csv";
         if (n.endsWith(".html") || n.endsWith(".htm")) return "text/html";
+        if (n.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        if (n.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        if (n.endsWith(".zip")) return "application/zip";
+        if (n.endsWith(".pdf")) return "application/pdf";
         return "text/plain";
     }
 
-    /** Called from the page as window.AndroidBridge.saveFile(name, text). */
+    private void startSave(final String name, final byte[] bytes, final String type) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                pendingBytes = bytes;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(type == null || type.length() == 0 ? mime(name) : type);
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                try {
+                    startActivityForResult(i, REQ_SAVE);
+                } catch (ActivityNotFoundException e) {
+                    pendingBytes = null;
+                    toast(R.string.saved_fail);
+                }
+            }
+        });
+    }
+
+    /** Methods callable from the page as window.AndroidBridge.* */
     public class Bridge {
         @JavascriptInterface
-        public boolean saveFile(final String name, final String text) {
+        public boolean saveFile(String name, String text) {
             if (name == null || text == null) return false;
+            startSave(name, text.getBytes(StandardCharsets.UTF_8), mime(name));
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean saveFileB64(String name, String b64, String type) {
+            if (name == null || b64 == null) return false;
+            try {
+                startSave(name, Base64.decode(b64, Base64.DEFAULT), type);
+                return true;
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void shareText(final String text) {
+            if (text == null) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    pendingText = text;
-                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType(mime(name));
-                    i.putExtra(Intent.EXTRA_TITLE, name);
-                    try {
-                        startActivityForResult(i, REQ_SAVE);
-                    } catch (ActivityNotFoundException e) {
-                        pendingText = null;
-                        toast(R.string.saved_fail);
-                    }
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, text);
+                    try { startActivity(Intent.createChooser(i, null)); } catch (ActivityNotFoundException ignored) { }
                 }
             });
-            return true;
+        }
+
+        @JavascriptInterface
+        public void printHtml(final String html, final String job, final boolean landscape) {
+            if (html == null) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (printWeb != null) { printWeb.destroy(); printWeb = null; }
+                    final WebView pw = new WebView(MainActivity.this);
+                    printWeb = pw;                                    // keep a reference until printing is done
+                    final String name = (job == null || job.length() == 0) ? "timetable" : job;
+                    pw.setWebViewClient(new WebViewClient() {
+                        private boolean started;
+                        @Override public void onPageFinished(WebView v, String url) {
+                            if (started) return;
+                            started = true;
+                            PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                            PrintDocumentAdapter adapter = v.createPrintDocumentAdapter(name);
+                            PrintAttributes attrs = new PrintAttributes.Builder()
+                                    .setMediaSize(landscape ? PrintAttributes.MediaSize.ISO_A4.asLandscape() : PrintAttributes.MediaSize.ISO_A4)
+                                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                                    .build();
+                            if (pm != null) pm.print(name, adapter, attrs);
+                        }
+                    });
+                    pw.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+                }
+            });
         }
     }
 }
