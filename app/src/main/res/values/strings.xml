@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">समय सारणी</string>
+    <string name="saved_ok">फ़ाइल सेव हो गई</string>
+    <string name="saved_fail">फ़ाइल सेव नहीं हो सकी</string>
+    <string name="no_file_app">फ़ाइल चुनने वाला ऐप नहीं मिला</string>
+</resources>

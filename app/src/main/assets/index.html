@@ -1,0 +1,1490 @@
+<title>विद्यालय समय सारणी</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A mobile-first school time table app for Indian schools, in Hindi and English. View today's periods for a teacher or class, weekly class and teacher grids, a master table for every class, free-period and substitute arrangement finder, clash checker, workload summary and a change history report. Everything (teachers, classes, subjects, periods, summer and winter timings, colours) can be edited. Also called samay sarani, kalansh vibhajan, school routine.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&family=Yatra+One&display=swap">
+<style>
+/* Layout: phone app shell. Sticky top bar, scrolling content, fixed bottom tab bar, bottom sheets for every edit.
+   Palette: one accent hue (--ah, user-changeable) tints every neutral, so the whole UI re-themes from a single number.
+   Subject colours come from a per-subject hue (--h) rendered through shared lightness tokens, so both themes stay legible.
+   Type: Mukta for UI (Devanagari + Latin in one family), Yatra One for the wordmark only. */
+:root{
+  --ah:228;
+  --bg:hsl(var(--ah) 34% 96%);
+  --surface:#fff;
+  --surface2:hsl(var(--ah) 30% 93%);
+  --line:hsl(var(--ah) 22% 86%);
+  --fg:hsl(var(--ah) 42% 14%);
+  --muted:hsl(var(--ah) 14% 40%);
+  --accent:hsl(var(--ah) 54% 40%);
+  --accent-fg:#fff;
+  --accent-soft:hsl(var(--ah) 70% 94%);
+  --good:#17744a; --good-soft:#e1f3e9;
+  --warn:#8f5400; --warn-soft:#fcefd5;
+  --bad:#b42323; --bad-soft:#fbe5e5;
+  --sj-bg-s:78%; --sj-bg-l:91%; --sj-fg-s:62%; --sj-fg-l:19%; --sj-bar-s:62%; --sj-bar-l:44%;
+  --shadow:0 1px 2px hsl(var(--ah) 40% 20% / .07),0 8px 24px hsl(var(--ah) 40% 20% / .08);
+  --fz:1; --r:14px; --seg-h:54px;
+  --font:"Mukta","Noto Sans Devanagari","Nirmala UI","Segoe UI",system-ui,sans-serif;
+  --display:"Yatra One","Mukta","Noto Serif Devanagari",serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]):not([data-app-theme]){
+    --bg:hsl(var(--ah) 30% 8%);--surface:hsl(var(--ah) 24% 12%);--surface2:hsl(var(--ah) 20% 17%);--line:hsl(var(--ah) 16% 25%);
+    --fg:hsl(var(--ah) 30% 93%);--muted:hsl(var(--ah) 14% 69%);--accent:hsl(var(--ah) 80% 75%);--accent-fg:hsl(var(--ah) 50% 11%);
+    --accent-soft:hsl(var(--ah) 34% 21%);
+    --good:#63d69d;--good-soft:#12301f;--warn:#f1b957;--warn-soft:#37280f;--bad:#ff8f8f;--bad-soft:#3b1818;
+    --sj-bg-s:36%;--sj-bg-l:21%;--sj-fg-s:82%;--sj-fg-l:88%;--sj-bar-s:68%;--sj-bar-l:62%;--shadow:0 8px 28px #0008;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]:not([data-app-theme]),:root[data-app-theme="dark"]{
+  --bg:hsl(var(--ah) 30% 8%);--surface:hsl(var(--ah) 24% 12%);--surface2:hsl(var(--ah) 20% 17%);--line:hsl(var(--ah) 16% 25%);
+  --fg:hsl(var(--ah) 30% 93%);--muted:hsl(var(--ah) 14% 69%);--accent:hsl(var(--ah) 80% 75%);--accent-fg:hsl(var(--ah) 50% 11%);
+  --accent-soft:hsl(var(--ah) 34% 21%);
+  --good:#63d69d;--good-soft:#12301f;--warn:#f1b957;--warn-soft:#37280f;--bad:#ff8f8f;--bad-soft:#3b1818;
+  --sj-bg-s:36%;--sj-bg-l:21%;--sj-fg-s:82%;--sj-fg-l:88%;--sj-bar-s:68%;--sj-bar-l:62%;--shadow:0 8px 28px #0008;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:calc(15px * var(--fz));-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:1rem;line-height:1.4;font-variant-numeric:tabular-nums}
+body.noscroll{overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ic{width:1.25rem;height:1.25rem;flex:none}
+.wrap{width:100%;max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--bg);border-bottom:1px solid transparent}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:58px;padding-top:6px;padding-bottom:6px}
+.brand{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.brand b{font-family:var(--display);font-weight:400;font-size:1.32rem;color:var(--accent);letter-spacing:.2px}
+.brand small{color:var(--muted);font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl{flex:1;min-width:0;font-weight:700;font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:42px;height:42px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;color:var(--fg);flex:none}
+.icon-btn:hover{background:var(--surface2)}
+.icon-btn.sm{width:36px;height:36px;border-radius:10px}
+
+/* content + tab bar */
+main{padding-top:6px;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));min-height:60vh}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding-top:6px;padding-bottom:6px}
+.tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;color:var(--muted);font-size:.72rem;font-weight:600;min-width:0}
+.tab span.pl{width:52px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .15s,color .15s}
+.tab[aria-current=page]{color:var(--accent)}
+.tab[aria-current=page] span.pl{background:var(--accent-soft)}
+.tab .bdg{position:absolute;top:-2px;right:-2px;background:var(--bad);color:#fff;border-radius:9px;font-size:.62rem;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 4px}
+.tab span.pl{position:relative}
+
+/* controls */
+.ctl{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips.wrapc{flex-wrap:wrap;overflow:visible}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 14px;font-size:.9rem;font-weight:600;min-height:38px;position:relative;display:inline-flex;align-items:center;gap:6px}
+.chip.on,.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.chip.tdy::after{content:"";position:absolute;top:5px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.chip.on.tdy::after{background:var(--accent-fg)}
+.chip.add{border-style:dashed;color:var(--accent)}
+.segc{display:flex;background:var(--surface2);border-radius:13px;padding:3px;gap:2px}
+.segc button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:.88rem;padding:7px 8px;border-radius:10px;min-height:38px}
+.segc button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px hsl(var(--ah) 40% 20% / .18)}
+select,input[type=text],input[type=number],input[type=time],textarea{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);padding:9px 12px;font-size:1rem}
+select{padding-right:8px}
+textarea{min-height:120px;resize:vertical;font-size:.82rem;font-family:ui-monospace,Menlo,Consolas,monospace}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.pick{font-weight:700;background:var(--surface2);border-color:transparent}
+.btn{border:1.5px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:9px 16px;min-height:46px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.dng{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.btn.dng.fill{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{min-height:38px;padding:5px 12px;font-size:.88rem;border-radius:10px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* week grid */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;box-shadow:var(--shadow)}
+.wk{display:grid;grid-template-columns:44px repeat(var(--n),minmax(0,1fr));gap:4px;align-items:stretch}
+.wk-h{font-size:.74rem;text-align:center;color:var(--muted);font-weight:700;padding:3px 0 4px;position:relative}
+.wk-h.tdy{color:var(--accent)}
+.wk-h.tdy::after{content:"";display:block;width:16px;height:3px;border-radius:2px;background:var(--accent);margin:2px auto 0}
+.wk-p{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.wk-p b{font-size:1.05rem}
+.wk-p small{font-size:.62rem;color:var(--muted)}
+.wk-band{grid-column:1/-1;text-align:center;font-size:.72rem;color:var(--muted);padding:3px 6px;border-radius:8px;background:var(--surface2);margin:2px 0}
+.seg{min-height:var(--seg-h);border-radius:10px;border:0;padding:5px 3px 7px;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;min-width:0;overflow:hidden;position:relative;line-height:1.15}
+.seg .a{font-weight:700;font-size:.78rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg .b{font-size:.68rem;opacity:.86;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tint{background:hsl(var(--h) var(--sj-bg-s) var(--sj-bg-l));color:hsl(var(--h) var(--sj-fg-s) var(--sj-fg-l));box-shadow:inset 0 -3px 0 hsl(var(--h) var(--sj-bar-s) var(--sj-bar-l))}
+.seg.empty{background:transparent;border:1.5px dashed var(--line);color:var(--muted)}
+.seg.empty:hover{border-color:var(--accent);color:var(--accent)}
+.seg.free{background:var(--good-soft);color:var(--good);box-shadow:none;font-size:.72rem;font-weight:600}
+.bad{outline:2px solid var(--bad);outline-offset:-2px}
+.seg .wn{position:absolute;top:2px;right:3px;color:var(--bad);width:.95rem;height:.95rem}
+.density-0{--seg-h:46px}
+.density-1{--seg-h:58px}
+
+/* master table */
+.xscroll{overflow-x:auto;border-radius:var(--r);border:1px solid var(--line);background:var(--surface)}
+.mt{border-collapse:separate;border-spacing:0;min-width:100%}
+.mt th,.mt td{padding:4px}
+.mt thead th{font-size:.72rem;color:var(--muted);text-align:center;white-space:nowrap;font-weight:700;padding:8px 4px 4px}
+.mt thead th small{display:block;font-weight:500;font-size:.62rem}
+.mt .rh{position:sticky;left:0;z-index:2;background:var(--surface);text-align:left;font-weight:700;padding:6px 10px;white-space:nowrap;border-right:1px solid var(--line);font-size:.9rem}
+.mt thead .rh{z-index:3}
+.mt td{min-width:86px}
+.mt td.ab{border-left:2px solid var(--line)}
+.mt .seg{width:100%;min-height:var(--seg-h)}
+
+/* day list rows */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:stretch;border:0;background:none;padding:0;text-align:left;width:100%}
+.row .tm{text-align:right;font-size:.74rem;color:var(--muted);padding-top:9px;line-height:1.25}
+.row .tm b{display:block;font-size:.92rem;color:var(--fg)}
+.row .bd{border-radius:13px;padding:10px 12px 11px;display:flex;flex-direction:column;gap:1px;position:relative;overflow:hidden;min-width:0}
+.row .bd .l1{font-weight:700;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.row .bd .l2{font-size:.84rem;opacity:.88}
+.row .bd .l1 span.t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.row.past{opacity:.5}
+.row.now .bd{box-shadow:0 0 0 2px var(--accent),var(--shadow)}
+.row.brk .bd{background:transparent;border:1.5px dashed var(--line);padding:6px 12px;color:var(--muted);font-size:.85rem}
+.row.brk .tm{padding-top:6px}
+.row.free .bd{background:var(--good-soft);color:var(--good)}
+.row.emp .bd{border:1.5px dashed var(--line);color:var(--muted)}
+.tag{font-size:.68rem;font-weight:800;border-radius:999px;padding:1px 8px;background:var(--accent);color:var(--accent-fg);white-space:nowrap}
+.tag.soft{background:var(--accent-soft);color:var(--accent)}
+.prog{position:absolute;left:0;bottom:0;height:3px;background:var(--accent)}
+.stat{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;color:var(--muted);font-size:.86rem}
+.banner{padding:10px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-weight:600;margin-bottom:10px;font-size:.92rem}
+.banner.warn{background:var(--warn-soft);color:var(--warn)}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}
+
+/* teacher card, lists */
+.tinfo{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.tinfo .nm{font-size:1.2rem;font-weight:800;line-height:1.2}
+.tinfo .mt2{color:var(--muted);font-size:.9rem}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.meter{display:flex;flex-direction:column;gap:5px;font-size:.84rem;color:var(--muted)}
+.bar{height:8px;border-radius:5px;background:var(--surface2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.bar.ok i{background:var(--good)} .bar.over i{background:var(--bad)} .bar.low i{background:var(--warn)}
+.sec{font-size:.78rem;font-weight:800;color:var(--muted);margin:20px 4px 8px}
+html[lang=en] .sec{letter-spacing:.06em;text-transform:uppercase}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;border-bottom:1px solid var(--line);background:none;width:100%;text-align:left;min-height:56px}
+.li:last-child{border-bottom:0}
+.li:hover{background:var(--surface2)}
+.li .ico{width:36px;height:36px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.li .tx{flex:1;min-width:0}
+.li .tx b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.li .tx small{display:block;color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .go{color:var(--muted);flex:none}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;background:hsl(var(--h) var(--sj-bar-s) var(--sj-bar-l))}
+.pill{font-size:.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.pill.bad{background:var(--bad-soft);color:var(--bad);outline:0}
+.pill.ok{background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.empty-state{text-align:center;padding:36px 16px;color:var(--muted)}
+.empty-state b{display:block;color:var(--fg);font-size:1.05rem;margin-bottom:6px}
+.hdr-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 10px}
+.hdr-line h2{margin:0;font-size:1.05rem}
+.sum-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-bottom:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.tile b{display:block;font-size:1.5rem;line-height:1.1}
+.tile span{color:var(--muted);font-size:.8rem}
+.tile.bad b{color:var(--bad)} .tile.ok b{color:var(--good)}
+.chk-line{display:flex;align-items:center;gap:10px;padding:8px 0}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--muted)}
+.fm{width:100%;border-collapse:separate;border-spacing:0;font-size:.82rem}
+.fm th,.fm td{padding:5px 4px;text-align:center;white-space:nowrap}
+.fm .rh{text-align:left;position:sticky;left:0;background:var(--surface);padding-left:10px;z-index:1;border-right:1px solid var(--line);font-weight:700;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.fm td span{display:block;border-radius:8px;padding:5px 6px;font-size:.74rem;font-weight:700}
+.fm td span.fr{background:var(--good-soft);color:var(--good);font-weight:600}
+.fm td span.bz{background:var(--surface2);color:var(--fg)}
+.fm td span.cf{background:var(--bad-soft);color:var(--bad)}
+.fm thead th{color:var(--muted);font-size:.72rem;padding-top:8px}
+.fm tbody tr:nth-child(even) .rh{background:var(--surface)}
+.sub-card{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.sub-card .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.sub-card .hd b{font-size:1rem}
+.sub-card .hd small{color:var(--muted)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:60;background:hsl(var(--ah) 40% 6% / .55);opacity:0;transition:opacity .2s}
+.scrim.open{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;max-height:calc(100% - 28px);display:flex;flex-direction:column;background:var(--surface);color:var(--fg);border-radius:22px 22px 0 0;box-shadow:var(--shadow);transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);outline:0}
+.sheet.open{transform:none}
+.sheet-h{padding:16px max(16px,env(safe-area-inset-left,0px)) 6px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sheet-h h3{margin:0;font-size:1.15rem;line-height:1.25}
+.sheet-h small{display:block;color:var(--muted);margin-top:2px}
+.sheet-b{overflow-y:auto;padding:0 max(16px,env(safe-area-inset-left,0px)) 14px;-webkit-overflow-scrolling:touch}
+.sheet-f{display:flex;gap:10px;padding:10px max(16px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.sheet-f .btn{flex:1}
+@media (min-width:700px){
+  .sheet{left:50%;right:auto;width:580px;bottom:auto;top:50%;border-radius:22px;transform:translate(-50%,-46%);opacity:0;transition:transform .22s,opacity .22s}
+  .sheet.open{transform:translate(-50%,-50%);opacity:1}
+}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.field>label,.lbl{font-size:.8rem;font-weight:700;color:var(--muted)}
+.field .hint{font-size:.76rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dcard{border:1.5px solid var(--line);border-radius:16px;padding:4px 12px 12px;margin:12px 0;background:var(--surface)}
+.dcard.focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dcard .top-r{display:flex;justify-content:space-between;align-items:center;padding-top:8px}
+.warnbox{display:flex;gap:8px;align-items:flex-start;background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:.84rem;margin-top:8px;font-weight:600}
+.warnbox.bad{background:var(--bad-soft);color:var(--bad)}
+.warnbox .ic{width:1rem;height:1rem;margin-top:2px}
+.chk{position:relative;display:inline-flex}
+.chk input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chk span{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:600;font-size:.9rem;min-height:38px;display:inline-flex;align-items:center}
+.chk input:checked+span{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.chk input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.swatches{display:flex;flex-wrap:wrap;gap:10px}
+.sw{position:relative;width:38px;height:38px}
+.sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.sw span{display:block;width:100%;height:100%;border-radius:50%;background:hsl(var(--c) 65% 50%);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--line)}
+.sw input:checked+span{box-shadow:0 0 0 3px var(--fg)}
+.sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.switch input{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;border:0;flex:none;transition:background .15s;min-height:0;padding:0}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px #0004}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{transform:translateX(20px)}
+.range{width:100%;accent-color:var(--accent);min-height:30px}
+.timegrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}
+.timegrid .lbl{padding-right:6px}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:var(--fg);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;font-weight:600;box-shadow:var(--shadow);max-width:calc(100% - 32px);font-size:.92rem}
+.toast button{border:0;background:none;color:var(--accent-fg);font-weight:800;padding:4px 8px;min-height:32px;text-decoration:underline}
+.toast.err{background:var(--bad-soft);color:var(--bad);border:1.5px solid var(--bad)}
+.toast.err button{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.li-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;text-align:left;padding:0;min-height:40px;color:inherit}
+.mv{display:flex;flex-direction:column;flex:none}
+.mv .icon-btn{width:36px;height:26px;border-radius:8px}
+.mv .icon-btn:disabled{opacity:.28}
+.swb{width:38px;height:38px;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--line);background:hsl(var(--c) 55% 45%);padding:0}
+.swb[aria-pressed=true]{box-shadow:0 0 0 3px var(--fg)}
+.li .ico{font-weight:800}
+.li.hi{align-items:flex-start}
+.li .when{font-size:.74rem;color:var(--muted);text-align:right;white-space:nowrap;line-height:1.3;flex:none;padding-top:2px}
+.li small.wr{white-space:normal;overflow:visible;text-overflow:clip}
+
+</style>
+<header class="top" id="top"></header>
+<main class="wrap" id="main"></main>
+<nav class="tabs" id="tabs" aria-label="Main"></nav>
+<script>
+(function(){
+'use strict';
+/* ================= seed (converted from the Excel file) ================= */
+const SEED = {"school":"संघवी हंसराज कानाजी मालगांव वाला राजकीय अंग्रेजी माध्यमिक विद्यालय, जीरावल (सिरोही)","seq":1000,"days":[1,2,3,4,5,6],"schedules":[{"id":"sm","key":"summer","name":"","from":"04-01","to":"09-30"},{"id":"wn","key":"winter","name":"","from":"10-01","to":"03-31"}],"periods":[{"id":"a0","kind":"assembly","name":"","times":{"sm":["07:30","07:55"],"wn":["10:00","10:25"]}},{"id":"p1","kind":"period","name":"","times":{"sm":["07:55","08:30"],"wn":["10:25","11:05"]}},{"id":"p2","kind":"period","name":"","times":{"sm":["08:30","09:05"],"wn":["11:05","11:45"]}},{"id":"p3","kind":"period","name":"","times":{"sm":["09:05","09:40"],"wn":["11:45","12:25"]}},{"id":"p4","kind":"period","name":"","times":{"sm":["09:40","10:15"],"wn":["12:25","13:05"]}},{"id":"r0","kind":"recess","name":"","times":{"sm":["10:15","10:40"],"wn":["13:05","13:30"]}},{"id":"p5","kind":"period","name":"","times":{"sm":["10:40","11:15"],"wn":["13:30","14:10"]}},{"id":"p6","kind":"period","name":"","times":{"sm":["11:15","11:50"],"wn":["14:10","14:50"]}},{"id":"p7","kind":"period","name":"","times":{"sm":["11:50","12:25"],"wn":["14:50","15:25"]}},{"id":"p8","kind":"period","name":"","times":{"sm":["12:25","13:00"],"wn":["15:25","16:00"]}}],"classes":[{"id":"c1","name":"1st & 2nd"},{"id":"c2","name":"3rd & 4th"},{"id":"c3","name":"5th"},{"id":"c4","name":"6th"},{"id":"c5","name":"7th"},{"id":"c6","name":"8th"},{"id":"c7","name":"9th"},{"id":"c8","name":"9th B"},{"id":"c9","name":"10th"},{"id":"c10","name":"11th"},{"id":"c11","name":"12th"}],"subjects":[{"id":"s1","name":"Art Education","short":"Art","hue":305},{"id":"s2","name":"Computer Science","short":"Comp","hue":190},{"id":"s3","name":"English","short":"Eng","hue":215},{"id":"s4","name":"Enviroment Studies","short":"EVS","hue":95},{"id":"s5","name":"Hindi","short":"Hindi","hue":28},{"id":"s6","name":"History","short":"Hist","hue":77},{"id":"s7","name":"Mathematics","short":"Maths","hue":272},{"id":"s8","name":"Physical Education","short":"PE","hue":358},{"id":"s9","name":"Political Science","short":"PolSc","hue":117},{"id":"s10","name":"Sanskrit","short":"Skt","hue":335},{"id":"s11","name":"Science","short":"Sci","hue":145},{"id":"s12","name":"Social Science","short":"SST","hue":52},{"id":"s13","name":"SUPW","short":"SUPW","hue":168},{"id":"s14","name":"Jeewan Kaushal","short":"Life","hue":288},{"id":"s15","name":"vocational","short":"Voc","hue":248},{"id":"s16","name":"Raj. Culture","short":"RajCul","hue":231},{"id":"s17","name":"अनि. हिन्दी","short":"अनि.हि.","hue":13},{"id":"s18","name":"सा.हिन्दी","short":"सा.हि.","hue":154},{"id":"s19","name":"स्व.भारत","short":"स्व.भा.","hue":296},{"id":"s20","name":"Accountancy","short":"Acc","hue":78},{"id":"s21","name":"Agriculture","short":"Agri","hue":219},{"id":"s22","name":"Biology","short":"Bio","hue":1},{"id":"s23","name":"Biology Practical","short":"Bio Pr","hue":142},{"id":"s24","name":"Business Studies","short":"BST","hue":284},{"id":"s25","name":"Chemistry","short":"Chem","hue":66},{"id":"s26","name":"Chemistry Practical","short":"Chem Pr","hue":207},{"id":"s27","name":"Computer Science Practical","short":"Comp Pr","hue":349},{"id":"s28","name":"Economics","short":"Eco","hue":130},{"id":"s29","name":"English Literature","short":"Eng Lit","hue":272},{"id":"s30","name":"Geography","short":"Geo","hue":54},{"id":"s31","name":"Geography Practical","short":"Geo Pr","hue":195},{"id":"s32","name":"Hindi Literature","short":"Hindi Lit","hue":337},{"id":"s33","name":"Home Science","short":"HomeSc","hue":118},{"id":"s34","name":"Home Science Practical","short":"HomeSc Pr","hue":260},{"id":"s35","name":"Physics","short":"Phy","hue":42},{"id":"s36","name":"Physics Practical","short":"Phy Pr","hue":183},{"id":"s37","name":"Rajasthan Studies","short":"RajSt","hue":325},{"id":"s38","name":"Urdu","short":"Urdu","hue":106},{"id":"s39","name":"Vocational (B&W)","short":"Voc B&W","hue":248},{"id":"s40","name":"निदानात्मक","short":"निदा.","hue":30}],"posts":[{"id":"o1","name":"प्रधानाचार्य","expected":12},{"id":"o2","name":"उप प्रधानाचार्य","expected":null},{"id":"o3","name":"प्रधानाध्यापक","expected":null},{"id":"o4","name":"वरिष्ठ अध्यापक","expected":36},{"id":"o5","name":"व्याख्याता","expected":33},{"id":"o6","name":"प्रबोधक","expected":42},{"id":"o7","name":"अध्यापक लेवेल 1","expected":42},{"id":"o8","name":"अध्यापक लेवेल 2","expected":42},{"id":"o9","name":"शा-शिक्षक","expected":42},{"id":"o10","name":"वरिष्ठ शा-शिक्षक","expected":36},{"id":"o11","name":"प्रयोगशाला सहायक","expected":9},{"id":"o12","name":"पुस्तकालय अध्यक्ष","expected":null},{"id":"o13","name":"पंचायत शिक्षक","expected":null},{"id":"o14","name":"पंचायत सहायक","expected":null},{"id":"o15","name":"का.प्रधानाचार्य","expected":null},{"id":"o16","name":"B.C.I","expected":42},{"id":"o17","name":"पीटीआई","expected":null}],"duties":[{"id":"d1","name":"शालादर्पण"},{"id":"d2","name":"आईसीटी लैब"},{"id":"d3","name":"परीक्षा प्रभारी"},{"id":"d4","name":"मिड डे मील"},{"id":"d5","name":"Udice"},{"id":"d6","name":"पुस्तकालय"},{"id":"d7","name":"नो बैग डे"},{"id":"d8","name":"S.R"},{"id":"d9","name":"का. प्रधानाचार्य"},{"id":"d10","name":"खेल कूद"}],"teachers":[{"id":"t1","name":"श्री अर्जुन माली","short":"","post":"o5","subject":"s9","classTeacher":"","duties":[],"free":false},{"id":"t2","name":"श्री अजित सिंह","short":"","post":"o5","subject":"s6","classTeacher":"12th","duties":[],"free":false},{"id":"t3","name":"श्री मुकेश पुरोहित","short":"","post":"o4","subject":"s10","classTeacher":"8th","duties":[],"free":false},{"id":"t4","name":"श्री जगदीश","short":"","post":"o4","subject":"s7","classTeacher":"10th","duties":["d3"],"free":false},{"id":"t5","name":"श्रीमति अनीता","short":"","post":"o4","subject":"s3","classTeacher":"","duties":[],"free":false},{"id":"t6","name":"श्री दिनेश गर्ग","short":"","post":"o4","subject":"s5","classTeacher":"9th","duties":[],"free":false},{"id":"t7","name":"श्री भादरनाथ सिद्ध","short":"","post":"o17","subject":"s8","classTeacher":"","duties":[],"free":false},{"id":"t8","name":"श्री श्रवण शर्मा","short":"","post":"o16","subject":"s2","classTeacher":"","duties":["d1"],"free":false},{"id":"t9","name":"श्री राहुल","short":"","post":"o7","subject":"","classTeacher":"","duties":[],"free":false},{"id":"t10","name":"श्री नरपत राव","short":"","post":"o7","subject":"","classTeacher":"","duties":["d8"],"free":false},{"id":"t11","name":"श्री मुकेश दान","short":"","post":"o7","subject":"","classTeacher":"1st & 2nd","duties":["d5"],"free":false},{"id":"t12","name":"सुश्री शिवानी सुनारिया","short":"","post":"o8","subject":"","classTeacher":"6th","duties":[],"free":false},{"id":"t13","name":"श्री रमेश धर्मानी","short":"","post":"o7","subject":"","classTeacher":"5th","duties":["d8"],"free":false},{"id":"t14","name":"श्रीमति मधु","short":"","post":"o7","subject":"","classTeacher":"4th","duties":[],"free":false},{"id":"t15","name":"श्री गणपत सिंह","short":"","post":"o13","subject":"","classTeacher":"","duties":["d4"],"free":false},{"id":"t16","name":"श्री रमेश प्रजापत","short":"","post":"o13","subject":"","classTeacher":"3rd","duties":[],"free":false},{"id":"t17","name":"श्री अजय सरगरा","short":"","post":"o14","subject":"","classTeacher":"1st","duties":["d6"],"free":false},{"id":"t18","name":"श्री महिपाल सिंह","short":"","post":"","subject":"","classTeacher":"10th D","duties":[],"free":false},{"id":"t19","name":"श्रीमति शशि कला","short":"","post":"","subject":"","classTeacher":"11th A","duties":[],"free":false},{"id":"t20","name":"वोकेशनल","short":"","post":"","subject":"","classTeacher":"11th B","duties":[],"free":true},{"id":"t21","name":"श्री प्रवीण कुमार","short":"","post":"o4","subject":"","classTeacher":"11th","duties":["d5"],"free":false},{"id":"t22","name":"श्री अशोक कुमार","short":"","post":"o7","subject":"","classTeacher":"5th","duties":[],"free":false},{"id":"t23","name":"श्री किशोर","short":"","post":"o8","subject":"","classTeacher":"7th","duties":["d4"],"free":false},{"id":"t24","name":"श्रीमति ममता ऐरन","short":"","post":"o15","subject":"s18","classTeacher":"","duties":[],"free":false}],"slots":[{"id":"e1","c":"c1","p":"p1","t":"t9","s":"s4","d":[1,2,3,4,5,6]},{"id":"e2","c":"c1","p":"p2","t":"t13","s":"s5","d":[1,2,3,4,5,6]},{"id":"e3","c":"c1","p":"p3","t":"t22","s":"s7","d":[1,2,3,4,5,6]},{"id":"e4","c":"c1","p":"p4","t":"t22","s":"s7","d":[1,2,3,4,5,6]},{"id":"e5","c":"c1","p":"p5","t":"t8","s":"s2","d":[1,2]},{"id":"e6","c":"c1","p":"p5","t":"t15","s":"s13","d":[3,4]},{"id":"e7","c":"c1","p":"p5","t":"t15","s":"s1","d":[5,6]},{"id":"e8","c":"c1","p":"p6","t":"t13","s":"s5","d":[1,2,3,4,5,6]},{"id":"e9","c":"c1","p":"p7","t":"t14","s":"s3","d":[1,2,3,4,5,6]},{"id":"e10","c":"c1","p":"p8","t":"t14","s":"s3","d":[1,2,3,4,5,6]},{"id":"e11","c":"c2","p":"p1","t":"t14","s":"s3","d":[1,2,3,4,5,6]},{"id":"e12","c":"c2","p":"p2","t":"t9","s":"s4","d":[1,2,3,4,5,6]},{"id":"e13","c":"c2","p":"p3","t":"t14","s":"s3","d":[1,2,3,4,5,6]},{"id":"e14","c":"c2","p":"p4","t":"t13","s":"s5","d":[1,2,3,4,5,6]},{"id":"e15","c":"c2","p":"p5","t":"t13","s":"s5","d":[1,2,3,4,5,6]},{"id":"e16","c":"c2","p":"p6","t":"t15","s":"s13","d":[1,2]},{"id":"e17","c":"c2","p":"p6","t":"t15","s":"s1","d":[3,4]},{"id":"e18","c":"c2","p":"p6","t":"t8","s":"s2","d":[5,6]},{"id":"e19","c":"c2","p":"p7","t":"t22","s":"s7","d":[1,2,3,4,5,6]},{"id":"e20","c":"c2","p":"p8","t":"t22","s":"s7","d":[1,2,3,4,5,6]},{"id":"e21","c":"c3","p":"p1","t":"t22","s":"s7","d":[1,2,3,4,5,6]},{"id":"e22","c":"c3","p":"p2","t":"t22","s":"s7","d":[1,2,3,4,5,6]},{"id":"e23","c":"c3","p":"p3","t":"t9","s":"s4","d":[1,2,3,4,5,6]},{"id":"e24","c":"c3","p":"p4","t":"t11","s":"s3","d":[1,2,3,4,5,6]},{"id":"e25","c":"c3","p":"p5","t":"t11","s":"s3","d":[1,2,3,4,5,6]},{"id":"e26","c":"c3","p":"p6","t":"t17","s":"s13","d":[1,2]},{"id":"e27","c":"c3","p":"p6","t":"t17","s":"s1","d":[5,6]},{"id":"e28","c":"c3","p":"p6","t":"t8","s":"s2","d":[3,4]},{"id":"e29","c":"c3","p":"p7","t":"t13","s":"s5","d":[1,2,3,4,5,6]},{"id":"e30","c":"c3","p":"p8","t":"t13","s":"s5","d":[1,2,3,4,5,6]},{"id":"e31","c":"c4","p":"p1","t":"t12","s":"s7","d":[1,2,3,4,5,6]},{"id":"e32","c":"c4","p":"p2","t":"t3","s":"s10","d":[1,2,3,4,5]},{"id":"e33","c":"c4","p":"p2","t":"t3","s":"s13","d":[6]},{"id":"e34","c":"c4","p":"p3","t":"t23","s":"s3","d":[1,2,3,4,5,6]},{"id":"e35","c":"c4","p":"p4","t":"t12","s":"s11","d":[1,2,3,4,5,6]},{"id":"e36","c":"c4","p":"p5","t":"t10","s":"s5","d":[1,2,3,4,5,6]},{"id":"e37","c":"c4","p":"p6","t":"t10","s":"s12","d":[1,2,3,4,5,6]},{"id":"e38","c":"c4","p":"p7","t":"t8","s":"s2","d":[1,2]},{"id":"e39","c":"c4","p":"p7","t":"t7","s":"s8","d":[3,4]},{"id":"e40","c":"c4","p":"p7","t":"t15","s":"s1","d":[5,6]},{"id":"e41","c":"c4","p":"p8","t":"t23","s":"s3","d":[1,2]},{"id":"e42","c":"c4","p":"p8","t":"t10","s":"s5","d":[3,4]},{"id":"e43","c":"c4","p":"p8","t":"t12","s":"s7","d":[5,6]},{"id":"e44","c":"c5","p":"p1","t":"t23","s":"s3","d":[1,2,3,4,5,6]},{"id":"e45","c":"c5","p":"p2","t":"t11","s":"s7","d":[1,2,3,4,5,6]},{"id":"e46","c":"c5","p":"p3","t":"t10","s":"s5","d":[1,2,3,4,5,6]},{"id":"e47","c":"c5","p":"p4","t":"t3","s":"s10","d":[1,2,3,4,5]},{"id":"e48","c":"c5","p":"p4","t":"t3","s":"s13","d":[6]},{"id":"e49","c":"c5","p":"p5","t":"t23","s":"s12","d":[1,2,3,4,5,6]},{"id":"e50","c":"c5","p":"p6","t":"t8","s":"s2","d":[1,2]},{"id":"e51","c":"c5","p":"p6","t":"t17","s":"s1","d":[3,4]},{"id":"e52","c":"c5","p":"p6","t":"t7","s":"s8","d":[5,6]},{"id":"e53","c":"c5","p":"p7","t":"t12","s":"s11","d":[1,2,3,4,5,6]},{"id":"e54","c":"c5","p":"p8","t":"t12","s":"s7","d":[1,2]},{"id":"e55","c":"c5","p":"p8","t":"t23","s":"s3","d":[3,4]},{"id":"e56","c":"c5","p":"p8","t":"t10","s":"s5","d":[5,6]},{"id":"e57","c":"c6","p":"p1","t":"t3","s":"s10","d":[1,2,3,4,5]},{"id":"e58","c":"c6","p":"p1","t":"t3","s":"s13","d":[6]},{"id":"e59","c":"c6","p":"p2","t":"t23","s":"s3","d":[1,2,3,4,5,6]},{"id":"e60","c":"c6","p":"p3","t":"t12","s":"s7","d":[1,2,3,4,5,6]},{"id":"e61","c":"c6","p":"p4","t":"t10","s":"s5","d":[1,2,3,4,5,6]},{"id":"e62","c":"c6","p":"p5","t":"t12","s":"s11","d":[1,2,3,4,5,6]},{"id":"e63","c":"c6","p":"p6","t":"t11","s":"s12","d":[1,2,3,4,5,6]},{"id":"e64","c":"c6","p":"p7","t":"t15","s":"s1","d":[1,2]},{"id":"e65","c":"c6","p":"p7","t":"t8","s":"s2","d":[3,4]},{"id":"e66","c":"c6","p":"p7","t":"t7","s":"s8","d":[5,6]},{"id":"e67","c":"c6","p":"p8","t":"t10","s":"s5","d":[1,2]},{"id":"e68","c":"c6","p":"p8","t":"t12","s":"s7","d":[3,4]},{"id":"e69","c":"c6","p":"p8","t":"t23","s":"s3","d":[5,6]},{"id":"e70","c":"c7","p":"p1","t":"t6","s":"s5","d":[1,2,3,4,5,6]},{"id":"e71","c":"c7","p":"p2","t":"t4","s":"s7","d":[1,2,3,4,5,6]},{"id":"e72","c":"c7","p":"p3","t":"t11","s":"s12","d":[1,2,3,4,5,6]},{"id":"e73","c":"c7","p":"p4","t":"t4","s":"s11","d":[1,2,3,4,5]},{"id":"e74","c":"c7","p":"p4","t":"t21","s":"s16","d":[6]},{"id":"e75","c":"c7","p":"p5","t":"t3","s":"s10","d":[1,2,3,4,5]},{"id":"e76","c":"c7","p":"p5","t":"t3","s":"s13","d":[6]},{"id":"e77","c":"c7","p":"p6","t":"t21","s":"s3","d":[1,2,3,4,5,6]},{"id":"e78","c":"c7","p":"p7","t":"t20","s":"s15","d":[1,2,3]},{"id":"e79","c":"c7","p":"p7","t":"t7","s":"s8","d":[4]},{"id":"e80","c":"c7","p":"p7","t":"t8","s":"s2","d":[5,6]},{"id":"e81","c":"c7","p":"p8","t":"t11","s":"s12","d":[1,2]},{"id":"e82","c":"c7","p":"p8","t":"t4","s":"s7","d":[3,4]},{"id":"e83","c":"c7","p":"p8","t":"t4","s":"s11","d":[5,6]},{"id":"e84","c":"c9","p":"p1","t":"t4","s":"s7","d":[1,2,3,4,5,6]},{"id":"e85","c":"c9","p":"p2","t":"t21","s":"s3","d":[1,2,3,4,5,6]},{"id":"e86","c":"c9","p":"p3","t":"t2","s":"s12","d":[1,2,3,4,5]},{"id":"e87","c":"c9","p":"p3","t":"t7","s":"s8","d":[6]},{"id":"e88","c":"c9","p":"p4","t":"t20","s":"s15","d":[1,2,3]},{"id":"e89","c":"c9","p":"p4","t":"t8","s":"s2","d":[4]},{"id":"e90","c":"c9","p":"p4","t":"t8","s":"s2","d":[5]},{"id":"e91","c":"c9","p":"p4","t":"t4","s":"s16","d":[6]},{"id":"e92","c":"c9","p":"p5","t":"t2","s":"s12","d":[1,2]},{"id":"e93","c":"c9","p":"p5","t":"t4","s":"s11","d":[3,4]},{"id":"e94","c":"c9","p":"p5","t":"t4","s":"s7","d":[5,6]},{"id":"e95","c":"c9","p":"p6","t":"t4","s":"s11","d":[1,2,3,4,5,6]},{"id":"e96","c":"c9","p":"p7","t":"t3","s":"s10","d":[1,2,3,4,5]},{"id":"e97","c":"c9","p":"p7","t":"t3","s":"s13","d":[6]},{"id":"e98","c":"c9","p":"p8","t":"t6","s":"s17","d":[1,2,3,4,5,6]},{"id":"e99","c":"c10","p":"p1","t":"t21","s":"s3","d":[1,2,3,4,5,6]},{"id":"e100","c":"c10","p":"p2","t":"t1","s":"s9","d":[1,2,3,4,5,6]},{"id":"e101","c":"c10","p":"p3","t":"t24","s":"s18","d":[1,2,3]},{"id":"e102","c":"c10","p":"p3","t":"t20","s":"s15","d":[4,5,6]},{"id":"e103","c":"c10","p":"p4","t":"t2","s":"s6","d":[1,2,3,4,5,6]},{"id":"e104","c":"c10","p":"p5","t":"t6","s":"s17","d":[1,2,3,4,5,6]},{"id":"e105","c":"c10","p":"p6","t":"t1","s":"s9","d":[1,2,3,4,5,6]},{"id":"e106","c":"c10","p":"p7","t":"t2","s":"s6","d":[1,2,3,4]},{"id":"e107","c":"c10","p":"p7","t":"t2","s":"s19","d":[5,6]},{"id":"e108","c":"c10","p":"p8","t":"t24","s":"s18","d":[1,2,3,4,5]},{"id":"e109","c":"c10","p":"p8","t":"t21","s":"s14","d":[6]},{"id":"e110","c":"c11","p":"p1","t":"t2","s":"s6","d":[1,2,3,4,5,6]},{"id":"e111","c":"c11","p":"p2","t":"t6","s":"s17","d":[1,2,3,4,5,6]},{"id":"e112","c":"c11","p":"p3","t":"t21","s":"s3","d":[1,2,3,4,5,6]},{"id":"e113","c":"c11","p":"p4","t":"t1","s":"s9","d":[1,2,3,4,5,6]},{"id":"e114","c":"c11","p":"p5","t":"t1","s":"s9","d":[1,2,3,4]},{"id":"e115","c":"c11","p":"p5","t":"t1","s":"s19","d":[5,6]},{"id":"e116","c":"c11","p":"p6","t":"t24","s":"s18","d":[1,2,3,4,5,6]},{"id":"e117","c":"c11","p":"p7","t":"t6","s":"s17","d":[1,2,3]},{"id":"e118","c":"c11","p":"p7","t":"t20","s":"s15","d":[4,5,6]},{"id":"e119","c":"c11","p":"p8","t":"t2","s":"s6","d":[1,2,3,4,5,6]},{"id":"e120","c":"c8","p":"p1","t":"t11","s":"s12","d":[1,2,3,4,5,6]},{"id":"e121","c":"c8","p":"p2","t":"t20","s":"s15","d":[1,2,3]},{"id":"e122","c":"c8","p":"p2","t":"t8","s":"s2","d":[4,5]},{"id":"e123","c":"c8","p":"p2","t":"t7","s":"s8","d":[6]},{"id":"e124","c":"c8","p":"p3","t":"t4","s":"s7","d":[1,2,3,4,5,6]},{"id":"e125","c":"c8","p":"p4","t":"t6","s":"s5","d":[1,2,3,4,5,6]},{"id":"e126","c":"c8","p":"p5","t":"t4","s":"s11","d":[1,2]},{"id":"e127","c":"c8","p":"p5","t":"t21","s":"s3","d":[3,4,5,6]},{"id":"e128","c":"c8","p":"p6","t":"t3","s":"s10","d":[1,2,3,4,5]},{"id":"e129","c":"c8","p":"p6","t":"t3","s":"s13","d":[6]},{"id":"e130","c":"c8","p":"p7","t":"t4","s":"s11","d":[1,2,3,4,5]},{"id":"e131","c":"c8","p":"p7","t":"t21","s":"s16","d":[6]},{"id":"e132","c":"c8","p":"p8","t":"t4","s":"s7","d":[1,2]},{"id":"e133","c":"c8","p":"p8","t":"t21","s":"s3","d":[3,4]},{"id":"e134","c":"c8","p":"p8","t":"t11","s":"s12","d":[5,6]}]};
+const KEY = 'tt-app-v1';
+
+/* ================= i18n ================= */
+const STR = {
+hi:{
+ app:'समय सारणी', nToday:'आज', nClass:'कक्षा', nTeacher:'शिक्षक', nMaster:'मास्टर', nMore:'और',
+ summer:'ग्रीष्मकाल', winter:'शीतकाल', assembly:'प्रार्थना सभा', recess:'मध्यान्तर', breakk:'अंतराल', periodWord:'कालांश',
+ save:'सहेजें', cancel:'रद्द करें', del:'हटाएँ', add:'जोड़ें', edit:'बदलें', close:'बंद करें', undo:'वापस करें', back:'पीछे', none:'— कोई नहीं —', all:'सभी', copy:'कॉपी करें', copied:'कॉपी हो गया',
+ saved:'सहेजा गया', deleted:'हटाया गया', undone:'वापस किया गया', yes:'हाँ, पक्का', sure:'क्या आप निश्चित हैं?',
+ me:'मेरा', byClass:'कक्षा', chooseTeacher:'— शिक्षक चुनें —', chooseClass:'— कक्षा चुनें —', chooseSubject:'— विषय चुनें —',
+ sampleNote:'यह उदाहरण है। ऊपर से अपना नाम चुनें, फिर हर बार आपका अपना समय दिखेगा।',
+ free:'रिक्त', now:'अभी', next:'अगला', noSchool:'आज विद्यालय अवकाश है', beforeSchool:'विद्यालय {0} बजे शुरू होगा', afterSchool:'आज का विद्यालय समय पूरा हुआ',
+ stat:'{0} कालांश · {1} रिक्त', assign:'शिक्षक चुनें', week:'सप्ताह', dayMode:'दिन', addClass:'कक्षा', hintTap:'खाली कालांश पर + दबाकर शिक्षक व विषय चुनें।',
+ ctOf:'कक्षाध्यापक', allotted:'आवंटित', expected:'अपेक्षित', perWeek:'कालांश प्रति सप्ताह', freePeriods:'रिक्त कालांश', noTeachers:'अभी कोई शिक्षक नहीं है।', addFirstTeacher:'पहला शिक्षक जोड़ें', noClasses:'अभी कोई कक्षा नहीं है।', addFirstClass:'पहली कक्षा जोड़ें',
+ editPeriod:'कालांश बदलें', subject:'विषय', teacher:'शिक्षक', days:'दिन', sameSubject:'इसी विषय के शिक्षक', otherTeachers:'अन्य शिक्षक', busy:'व्यस्त', addEntry:'दूसरा शिक्षक या अलग दिन जोड़ें', removeEntry:'इसे हटाएँ', allDays:'सभी दिन',
+ warnBusy:'{0} इस कालांश में {1} को {2} में व्यस्त हैं।', errDays:'कम से कम एक दिन चुनें।', errOverlap:'दो प्रविष्टियों में एक ही दिन आ रहा है।', errNeed:'विषय या शिक्षक में से कुछ चुनें।', errName:'नाम लिखें।',
+ tools:'उपकरण', setup:'सेटअप',
+ mFree:'रिक्त कालांश व अरेंजमेंट', mFreeS:'कौन खाली है, किसे भेजें', mCheck:'जाँच', mCheckS:'टकराव और खाली कालांश', mLoad:'कालांश भार', mLoadS:'शिक्षकवार आवंटित बनाम अपेक्षित',
+ mTeachers:'शिक्षक', mClasses:'कक्षाएँ', mSubjects:'विषय व रंग', mPosts:'पद व अपेक्षित कालांश', mDuties:'प्रभार सूची', mPeriods:'कालांश व समय', mSchool:'विद्यालय, दिन व सत्र', mLook:'दिखावट', mData:'बैकअप व डेटा', mHelp:'उपयोग कैसे करें',
+ nT:'{0} शिक्षक', nC:'{0} कक्षाएँ', nS:'{0} विषय', nP:'{0} पद', nD:'{0} प्रभार', nPd:'{0} कालांश',
+ freeMatrix:'रिक्त तालिका', arrange:'अरेंजमेंट', absent:'अनुपस्थित शिक्षक', noPeriodsDay:'इस दिन इनका कोई कालांश नहीं है।', coverBy:'इनके स्थान पर', noFree:'कोई शिक्षक खाली नहीं', copyArr:'अरेंजमेंट कॉपी करें', arrTitle:'अरेंजमेंट – {0}', arrAbsent:'{0} अनुपस्थित', freeCount:'रिक्त',
+ chkClash:'शिक्षक एक साथ दो जगह', chkOverlap:'एक कालांश में दो प्रविष्टियाँ', chkEmpty:'खाली कालांश', allGood:'सब ठीक है। कोई टकराव या खाली कालांश नहीं।', fix:'सुधारें',
+ tilesTeachers:'शिक्षक', tilesFilled:'भरे कालांश', tilesEmpty:'खाली कालांश', tilesClash:'टकराव', totalAllotted:'कुल आवंटित', over:'अधिक', short:'कम', ok:'पूरा',
+ add2:'जोड़ें', newTeacher:'नया शिक्षक', editTeacher:'शिक्षक', newClass:'नई कक्षा', editClass:'कक्षा', newSubject:'नया विषय', editSubject:'विषय', newPost:'नया पद', editPost:'पद', newDuty:'नया प्रभार', editDuty:'प्रभार', newPeriod:'नया कालांश', editPer:'कालांश', newSched:'नया सत्र', editSched:'सत्र',
+ fName:'नाम', fShort:'संक्षिप्त नाम', fShortH:'खाली छोड़ने पर अपने आप बनेगा', fPost:'पद', fSubject:'मुख्य विषय', fCT:'कक्षाध्यापक (कक्षा)', fDuties:'प्रभार', fIgnore:'टकराव न जाँचें', fIgnoreH:'बाहरी या आरक्षित (जैसे वोकेशनल) के लिए', fColor:'रंग', fExpected:'अपेक्षित कालांश प्रति सप्ताह', fKind:'प्रकार', fLabel:'नाम (वैकल्पिक)', fLabelH:'खाली छोड़ने पर क्रम से नाम बनेगा', fFrom:'से', fTo:'तक',
+ kPeriod:'पढ़ाई का कालांश', kAssembly:'प्रार्थना सभा', kRecess:'मध्यान्तर', kBreak:'अन्य अंतराल',
+ times:'समय', start:'शुरू', end:'समाप्त', mon:['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'],
+ delConfirmT:'{0} हटाएँ?', delT:'इस शिक्षक के {0} कालांश बिना शिक्षक के रह जाएँगे (विषय बना रहेगा)।', delC:'इस कक्षा की {0} प्रविष्टियाँ भी हट जाएँगी।', delS:'{0} प्रविष्टियों में विषय खाली हो जाएगा।', delPd:'इस कालांश की {0} प्रविष्टियाँ हट जाएँगी।', delGeneric:'यह वापस किया जा सकता है।', delSched:'इस सत्र के समय हट जाएँगे।',
+ moveUp:'ऊपर', moveDown:'नीचे', usedIn:'{0} प्रविष्टियाँ', unused:'अभी उपयोग में नहीं',
+ schoolName:'विद्यालय का नाम', workDays:'कार्य दिवस', workDaysH:'कम से कम एक दिन चुनें।', schedules:'सत्र (समय सारणी के प्रकार)', activeSched:'चालू सत्र', auto:'अपने आप (तारीख से)', addSched:'सत्र जोड़ें', schedRange:'{0} से {1}',
+ lang:'भाषा', theme:'थीम', tAuto:'अपने आप', tLight:'हल्की', tDark:'गहरी', accent:'मुख्य रंग', fontSize:'अक्षर का आकार', dense:'घनत्व', dCompact:'कम', dNormal:'सामान्य', dRoomy:'अधिक', timeFmt:'समय का प्रारूप', t12:'12 घंटे', t24:'24 घंटे', cellShow:'खाने में दिखाएँ', cBoth:'विषय + नाम', cSubj:'केवल विषय', cTeach:'केवल नाम',
+ fs1:'छोटा', fs2:'सामान्य', fs3:'बड़ा', fs4:'और बड़ा',
+ backup:'बैकअप', exportJson:'बैकअप फ़ाइल सहेजें', exportCsv:'सारणी CSV (Excel) में', copyJson:'बैकअप टेक्स्ट कॉपी करें', importT:'बैकअप से वापस लाएँ', chooseFile:'फ़ाइल चुनें', orPaste:'या बैकअप टेक्स्ट यहाँ चिपकाएँ', importBtn:'इस टेक्स्ट से लाएँ', importAsk:'वर्तमान डेटा की जगह यह बैकअप लगाएँ?', importSum:'{0} शिक्षक, {1} कक्षाएँ, {2} प्रविष्टियाँ', importBad:'यह बैकअप सही नहीं लग रहा।', imported:'बैकअप लगा दिया गया',
+ resetExcel:'मूल Excel डेटा पर लौटें', resetAsk:'सारे बदलाव हटाकर Excel वाला मूल डेटा वापस लगाएँ?', clearTT:'सारणी खाली करें (सूचियाँ रखें)', clearAsk:'सारी कालांश प्रविष्टियाँ हटाएँ? शिक्षक, कक्षाएँ और विषय बने रहेंगे।', dangerZone:'सावधानी',
+ storeBad:'इस ब्राउज़र में डेटा सहेजना बंद है। बदलाव बंद करते ही खो जाएँगे, इसलिए बैकअप ज़रूर रखें।', storeOk:'आपका डेटा इसी फ़ोन/ब्राउज़र में सहेजा जाता है। बैकअप फ़ाइल समय-समय पर रखें।',
+ fileSaved:'फ़ाइल सहेजी गई', fileFail:'फ़ाइल सहेजी नहीं जा सकी', copyText:'नीचे का टेक्स्ट कॉपी करके सुरक्षित रखें',
+ help1:'आज: अपना नाम चुनें और आज के कालांश समय के साथ देखें। चालू कालांश अलग से चमकता है।', help2:'कक्षा / शिक्षक: साप्ताहिक सारणी। खाली खाने पर + दबाकर शिक्षक और विषय चुनें, दिन भी चुन सकते हैं।', help3:'मास्टर: एक दिन की पूरी सारणी, सभी कक्षाएँ एक साथ। खाने पर टैप करके बदलें।', help4:'और → जाँच: एक शिक्षक दो जगह तो नहीं लगा है, कोई कालांश खाली तो नहीं।', help5:'और → रिक्त कालांश: अनुपस्थित शिक्षक के कालांश के लिए खाली शिक्षक सुझाए जाते हैं, संदेश कॉपी करके भेज सकते हैं।', help6:'और → कालांश व समय: ग्रीष्म/शीत के समय, कालांश जोड़ना या घटाना। हर चीज़ बदली जा सकती है।', help7:'हर बदलाव के बाद नीचे "वापस करें" आता है। बैकअप फ़ाइल में पूरी सारणी सुरक्षित रहती है।', help8:'फ़ोन में होम स्क्रीन पर जोड़ने के लिए ब्राउज़र के मेन्यू में "होम स्क्रीन पर जोड़ें" चुनें।',
+ schedPick:'कौन सा समय चलाएँ?', done:'ठीक है',
+ mHistory:'इतिहास रिपोर्ट', mHistoryS:'{0} बदलाव दर्ज', hLog:'बदलाव', hVer:'संस्करण', hAll:'सभी', hToday:'आज', h7:'7 दिन', h30:'30 दिन', hTySlot:'कालांश', hTyTeacher:'शिक्षक', hTyClass:'कक्षा', hTySubject:'विषय', hTyOther:'अन्य', hAnyClass:'सभी कक्षाएँ', hAnyTeacher:'सभी शिक्षक',
+ hTotal:'कुल बदलाव', hLast:'आखिरी बदलाव', hNone:'अभी कोई बदलाव दर्ज नहीं है। सारणी में बदलाव करते ही यहाँ दिखेगा।', hNoMatch:'इस फ़िल्टर में कोई बदलाव नहीं है।', hCount:'{0} बदलाव', hAdded:'जोड़ा', hRemoved:'हटाया', hChanged:'बदला', hOrder:'का क्रम बदला',
+ ty_teacher:'शिक्षक', ty_class:'कक्षा', ty_subject:'विषय', ty_post:'पद', ty_duty:'प्रभार', ty_period:'कालांश', ty_sched:'सत्र',
+ hDays:'कार्य दिवस बदले', hSchool:'विद्यालय का नाम बदला', hBImport:'बैकअप से डेटा लगाया ({0})', hBReset:'मूल Excel डेटा पर लौटे', hBClear:'सारी कालांश प्रविष्टियाँ हटाईं ({0})', hBRestore:'संस्करण वापस लगाया: {0}',
+ vSave:'अभी का संस्करण सहेजें', vName:'संस्करण का नाम', vNameH:'खाली छोड़ने पर तारीख और समय नाम बनेगा', vAuto:'अपने आप', vBase:'शुरुआती संस्करण', vView:'बदलाव देखें', vRestore:'यह संस्करण लगाएँ', vRestoreAsk:'वर्तमान सारणी की जगह यह संस्करण लगाएँ? चाहें तो वापस कर सकते हैं।', vDiffTitle:'इस संस्करण के बाद के बदलाव', vNoDiff:'इस संस्करण से अब तक कोई अंतर नहीं है।', vSaved:'संस्करण सहेजा गया', vDelAsk:'यह संस्करण हमेशा के लिए हट जाएगा।',
+ hExport:'रिपोर्ट निकालें', hCopy:'रिपोर्ट कॉपी करें', hCsv:'रिपोर्ट CSV (Excel)', hHtml:'रिपोर्ट HTML', hHtmlS:'ब्राउज़र में खोलकर प्रिंट या PDF बनाएँ', hClear:'बदलाव लॉग साफ़ करें', hClearAsk:'सारा बदलाव लॉग हटाएँ? सहेजे हुए संस्करण बने रहेंगे।', hReportTitle:'समय सारणी इतिहास रिपोर्ट', hGenerated:'तैयार', hBy:'आपका नाम (इतिहास के लिए)', hByH:'हर बदलाव के साथ दिखेगा। वैकल्पिक।', hLogOf:'इतिहास',
+ mReports:'रिपोर्ट व प्रिंट', mReportsS:'कक्षावार, शिक्षकवार, मास्टर, भार', rClass:'कक्षावार सारणी', rClassS:'हर कक्षा का अलग पन्ना', rTeacher:'शिक्षकवार सारणी', rTeacherS:'हर शिक्षक का अलग पन्ना', rMaster:'मास्टर सारणी (दिनवार)', rMasterS:'हर दिन का एक पन्ना, सभी कक्षाएँ', rLoadCsv:'शिक्षकवार कालांश भार (CSV)', rLoadCsvS:'अपेक्षित, आवंटित, शेष और रिक्त कालांश', rHint:'फ़ाइल सहेजकर ब्राउज़र में खोलें, फिर प्रिंट करें या PDF बनाएँ।',
+},
+en:{
+ app:'Time Table', nToday:'Today', nClass:'Classes', nTeacher:'Teachers', nMaster:'Master', nMore:'More',
+ summer:'Summer', winter:'Winter', assembly:'Assembly', recess:'Recess', breakk:'Break', periodWord:'Period',
+ save:'Save', cancel:'Cancel', del:'Delete', add:'Add', edit:'Edit', close:'Close', undo:'Undo', back:'Back', none:'— None —', all:'All', copy:'Copy', copied:'Copied',
+ saved:'Saved', deleted:'Deleted', undone:'Undone', yes:'Yes, do it', sure:'Are you sure?',
+ me:'Mine', byClass:'Class', chooseTeacher:'— Choose teacher —', chooseClass:'— Choose class —', chooseSubject:'— Choose subject —',
+ sampleNote:'This is a sample. Pick your own name above and it will always open on your day.',
+ free:'Free', now:'Now', next:'Next', noSchool:'No school today', beforeSchool:'School starts at {0}', afterSchool:'School is over for today',
+ stat:'{0} periods · {1} free', assign:'Assign teacher', week:'Week', dayMode:'Day', addClass:'Class', hintTap:'Tap + on an empty period to pick a teacher and subject.',
+ ctOf:'Class teacher', allotted:'Allotted', expected:'Expected', perWeek:'periods per week', freePeriods:'Free periods', noTeachers:'No teachers yet.', addFirstTeacher:'Add the first teacher', noClasses:'No classes yet.', addFirstClass:'Add the first class',
+ editPeriod:'Edit period', subject:'Subject', teacher:'Teacher', days:'Days', sameSubject:'Teachers of this subject', otherTeachers:'Other teachers', busy:'busy', addEntry:'Add another teacher or different days', removeEntry:'Remove this', allDays:'All days',
+ warnBusy:'{0} is already teaching {2} in this period on {1}.', errDays:'Pick at least one day.', errOverlap:'Two entries share the same day.', errNeed:'Pick a subject or a teacher.', errName:'Enter a name.',
+ tools:'Tools', setup:'Setup',
+ mFree:'Free periods & arrangement', mFreeS:'Who is free, who to send', mCheck:'Check', mCheckS:'Clashes and empty periods', mLoad:'Period load', mLoadS:'Allotted vs expected per teacher',
+ mTeachers:'Teachers', mClasses:'Classes', mSubjects:'Subjects & colours', mPosts:'Posts & expected periods', mDuties:'In-charge list', mPeriods:'Periods & timings', mSchool:'School, days & seasons', mLook:'Appearance', mData:'Backup & data', mHelp:'How to use',
+ nT:'{0} teachers', nC:'{0} classes', nS:'{0} subjects', nP:'{0} posts', nD:'{0} duties', nPd:'{0} periods',
+ freeMatrix:'Free table', arrange:'Arrangement', absent:'Absent teacher', noPeriodsDay:'No periods for this teacher on this day.', coverBy:'Covered by', noFree:'Nobody is free', copyArr:'Copy arrangement', arrTitle:'Arrangement – {0}', arrAbsent:'{0} is absent', freeCount:'Free',
+ chkClash:'Teacher in two places', chkOverlap:'Two entries in one period', chkEmpty:'Empty periods', allGood:'All good. No clashes and no empty periods.', fix:'Fix',
+ tilesTeachers:'Teachers', tilesFilled:'Periods filled', tilesEmpty:'Empty periods', tilesClash:'Clashes', totalAllotted:'Total allotted', over:'over', short:'short', ok:'full',
+ add2:'Add', newTeacher:'New teacher', editTeacher:'Teacher', newClass:'New class', editClass:'Class', newSubject:'New subject', editSubject:'Subject', newPost:'New post', editPost:'Post', newDuty:'New duty', editDuty:'Duty', newPeriod:'New period', editPer:'Period', newSched:'New season', editSched:'Season',
+ fName:'Name', fShort:'Short name', fShortH:'Made automatically if left empty', fPost:'Post', fSubject:'Main subject', fCT:'Class teacher of', fDuties:'Duties', fIgnore:'Ignore clashes', fIgnoreH:'For outside or placeholder staff (e.g. vocational)', fColor:'Colour', fExpected:'Expected periods per week', fKind:'Type', fLabel:'Name (optional)', fLabelH:'Numbered automatically if left empty', fFrom:'From', fTo:'To',
+ kPeriod:'Teaching period', kAssembly:'Assembly', kRecess:'Recess', kBreak:'Other break',
+ times:'Timings', start:'Start', end:'End', mon:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+ delConfirmT:'Delete {0}?', delT:'{0} periods of this teacher will have no teacher (subject stays).', delC:'{0} entries of this class will be deleted too.', delS:'The subject will be cleared from {0} entries.', delPd:'{0} entries in this period will be deleted.', delGeneric:'You can undo this.', delSched:'Timings of this season will be removed.',
+ moveUp:'Up', moveDown:'Down', usedIn:'{0} entries', unused:'Not used yet',
+ schoolName:'School name', workDays:'Working days', workDaysH:'Keep at least one day on.', schedules:'Seasons (timetable variants)', activeSched:'Active season', auto:'Automatic (by date)', addSched:'Add season', schedRange:'{0} to {1}',
+ lang:'Language', theme:'Theme', tAuto:'Auto', tLight:'Light', tDark:'Dark', accent:'Accent colour', fontSize:'Text size', dense:'Density', dCompact:'Compact', dNormal:'Normal', dRoomy:'Roomy', timeFmt:'Time format', t12:'12-hour', t24:'24-hour', cellShow:'Show in cells', cBoth:'Subject + name', cSubj:'Subject only', cTeach:'Name only',
+ fs1:'Small', fs2:'Normal', fs3:'Large', fs4:'Larger',
+ backup:'Backup', exportJson:'Save backup file', exportCsv:'Timetable as CSV (Excel)', copyJson:'Copy backup text', importT:'Restore from backup', chooseFile:'Choose file', orPaste:'Or paste backup text here', importBtn:'Restore from this text', importAsk:'Replace the current data with this backup?', importSum:'{0} teachers, {1} classes, {2} entries', importBad:'This does not look like a valid backup.', imported:'Backup restored',
+ resetExcel:'Reset to the original Excel data', resetAsk:'Discard all changes and load the original Excel data again?', clearTT:'Clear timetable (keep lists)', clearAsk:'Delete every period entry? Teachers, classes and subjects stay.', dangerZone:'Careful',
+ storeBad:'This browser is not keeping your data. Changes are lost when you close the page, so keep a backup.', storeOk:'Your data is saved on this phone/browser only. Keep a backup file now and then.',
+ fileSaved:'File saved', fileFail:'Could not save the file', copyText:'Copy the text below and keep it safe',
+ help1:'Today: pick your name and see today\'s periods with times. The running period is highlighted.', help2:'Classes / Teachers: weekly view. Tap + on an empty cell to choose teacher, subject and days.', help3:'Master: one day for every class at once. Tap a cell to change it.', help4:'More → Check: finds a teacher booked twice and periods left empty.', help5:'More → Free periods: suggests free teachers for an absent teacher; copy the message and send it.', help6:'More → Periods & timings: summer/winter times, add or remove periods. Everything can be changed.', help7:'An Undo button appears after every change. A backup file keeps the whole timetable safe.', help8:'To keep it on your phone\'s home screen, use "Add to Home screen" in the browser menu.',
+ schedPick:'Which timings to use?', done:'Done',
+ mHistory:'History report', mHistoryS:'{0} changes logged', hLog:'Changes', hVer:'Versions', hAll:'All', hToday:'Today', h7:'7 days', h30:'30 days', hTySlot:'Periods', hTyTeacher:'Teachers', hTyClass:'Classes', hTySubject:'Subjects', hTyOther:'Other', hAnyClass:'All classes', hAnyTeacher:'All teachers',
+ hTotal:'Total changes', hLast:'Last change', hNone:'No changes yet. Edit the timetable and it will show up here.', hNoMatch:'No changes match this filter.', hCount:'{0} changes', hAdded:'added', hRemoved:'removed', hChanged:'changed', hOrder:'order changed',
+ ty_teacher:'Teacher', ty_class:'Class', ty_subject:'Subject', ty_post:'Post', ty_duty:'Duty', ty_period:'Period', ty_sched:'Season',
+ hDays:'Working days changed', hSchool:'School name changed', hBImport:'Data restored from backup ({0})', hBReset:'Reset to the original Excel data', hBClear:'All period entries cleared ({0})', hBRestore:'Version restored: {0}',
+ vSave:'Save a version now', vName:'Version name', vNameH:'Date and time are used if left empty', vAuto:'Auto', vBase:'Starting version', vView:'View changes', vRestore:'Restore this version', vRestoreAsk:'Replace the current timetable with this version? You can undo it.', vDiffTitle:'Changes since this version', vNoDiff:'No difference from this version.', vSaved:'Version saved', vDelAsk:'This version will be deleted for good.',
+ hExport:'Get the report', hCopy:'Copy report', hCsv:'Report CSV (Excel)', hHtml:'Report HTML', hHtmlS:'Open in a browser to print or save as PDF', hClear:'Clear change log', hClearAsk:'Delete the whole change log? Saved versions stay.', hReportTitle:'Timetable history report', hGenerated:'Generated', hBy:'Your name (for the history)', hByH:'Shown next to every change. Optional.', hLogOf:'History',
+ mReports:'Reports & print', mReportsS:'Class-wise, teacher-wise, master, load', rClass:'Class-wise timetable', rClassS:'One page per class', rTeacher:'Teacher-wise timetable', rTeacherS:'One page per teacher', rMaster:'Master timetable (by day)', rMasterS:'One page per day, all classes', rLoadCsv:'Teacher load (CSV)', rLoadCsvS:'Expected, allotted, remaining and free periods', rHint:'Save the file, open it in a browser, then print it or save as PDF.',
+}};
+let LANG = 'hi';
+function t(k, ...a){
+  let s = (STR[LANG] && STR[LANG][k]); if (s === undefined) s = STR.en[k]; if (s === undefined) s = k;
+  if (typeof s !== 'string') return s;
+  a.forEach((v, i) => { s = s.split('{' + i + '}').join(v); });
+  return s;
+}
+const ORD_HI = ['प्रथम','द्वितीय','तृतीय','चतुर्थ','पंचम','षष्ठम्','सप्तम','अष्टम','नवम','दशम'];
+function ordFull(n){
+  if (LANG === 'hi') return (n <= 10 ? ORD_HI[n - 1] : n + 'वाँ') + ' ' + t('periodWord');
+  const sfx = (n % 100 > 10 && n % 100 < 14) ? 'th' : (['th','st','nd','rd'][n % 10] || 'th');
+  return n + sfx + ' ' + t('periodWord');
+}
+const DL_HI = ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार'], DS_HI = ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'];
+const DL_EN = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'], DS_EN = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const dayL = d => (LANG === 'hi' ? DL_HI : DL_EN)[d - 1] || '';
+const dayS = d => (LANG === 'hi' ? DS_HI : DS_EN)[d - 1] || '';
+
+/* ================= tiny helpers ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const pad = n => String(n).padStart(2, '0');
+const toMin = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
+const todayNum = () => (new Date().getDay() || 7);
+const sortNum = (a, b) => a - b;
+
+/* icons (24px stroke set) */
+const IC = {
+ plus:'<path d="M12 5v14M5 12h14"/>', right:'<path d="M9 18l6-6-6-6"/>', left:'<path d="M15 18l-6-6 6-6"/>', check:'<path d="M20 6L9 17l-5-5"/>', x:'<path d="M18 6L6 18M6 6l12 12"/>',
+ edit:'<path d="M17 3a2.83 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>', trash:'<path d="M3 6h18M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', users:'<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>',
+ user:'<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>', grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+ book:'<path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/>', cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ dots:'<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>',
+ sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>', warn:'<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9v4M12 17h.01"/>',
+ copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>', down:'<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+ up:'<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>', undo:'<path d="M1 4v6h6M3.51 15a9 9 0 102.13-9.36L1 10"/>', bars:'<path d="M18 20V10M12 20V4M6 20v-6"/>',
+ coffee:'<path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"/>', info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+ save:'<path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2zM17 21v-8H7v8M7 3v5h8"/>', layers:'<path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>',
+ tag:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82zM7 7h.01"/>', brief:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/>',
+ home:'<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2zM9 22V12h6v10"/>', star:'<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+ arrup:'<path d="M12 19V5M5 12l7-7 7 7"/>', arrdn:'<path d="M12 5v14M19 12l-7 7-7-7"/>', file:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+ hist:'<path d="M3 3v5h5M3.05 13A9 9 0 106 5.3L3 8"/><path d="M12 7v5l4 2"/>', help:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01"/>', refresh:'<path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>'
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+
+/* ================= state ================= */
+const PREF0 = { lang:'hi', theme:'auto', hue:228, font:1, dense:1, t12:1, cell:'both', sched:'auto', me:'', todayMode:'me', todayClass:'', selC:'', selT:'', classMode:'week', by:'' };
+let D, P, M, IDX, PN, SH;
+let storeOK = true;
+const undoStack = [];
+
+function sanitize(d){
+  const arr = k => Array.isArray(d[k]) ? d[k] : [];
+  const o = { school: String(d.school || ''), seq: Number(d.seq) > 100 ? Number(d.seq) : 1000, days: [], schedules: arr('schedules'), periods: arr('periods'), classes: arr('classes'),
+    subjects: arr('subjects'), posts: arr('posts'), duties: arr('duties'), teachers: arr('teachers'), slots: arr('slots') };
+  o.days = arr('days').map(Number).filter(x => x >= 1 && x <= 7).sort(sortNum);
+  if (!o.days.length) o.days = [1,2,3,4,5,6];
+  if (!o.schedules.length) o.schedules = [{ id:'sm', key:'summer', name:'', from:'01-01', to:'12-31' }];
+  o.schedules.forEach(s => { s.name = s.name || ''; s.from = s.from || '01-01'; s.to = s.to || '12-31'; });
+  o.periods.forEach(p => { p.times = p.times || {}; p.name = p.name || ''; p.kind = ['period','assembly','recess','break'].includes(p.kind) ? p.kind : 'period'; });
+  o.subjects.forEach(s => { s.short = s.short || ''; s.hue = Number.isFinite(+s.hue) ? +s.hue : 220; });
+  o.teachers.forEach(x => { x.short = x.short || ''; x.post = x.post || ''; x.subject = x.subject || ''; x.classTeacher = x.classTeacher || ''; x.duties = Array.isArray(x.duties) ? x.duties : []; x.free = !!x.free; });
+  const cs = new Set(o.classes.map(c => c.id)), ps = new Set(o.periods.map(p => p.id));
+  o.slots = o.slots.filter(e => e && cs.has(e.c) && ps.has(e.p) && Array.isArray(e.d)).map(e => ({ id: e.id || ('e' + (++o.seq)), c: e.c, p: e.p, t: e.t || '', s: e.s || '', d: e.d.map(Number).filter(x => x >= 1 && x <= 7).sort(sortNum) })).filter(e => e.d.length);
+  return o;
+}
+function loadState(){
+  try {
+    localStorage.setItem('tt-probe', '1'); localStorage.removeItem('tt-probe');
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const o = JSON.parse(raw); if (o && o.data && Array.isArray(o.data.slots)) return { data: sanitize(o.data), prefs: Object.assign({}, PREF0, o.prefs || {}) }; }
+  } catch (e) { storeOK = false; }
+  return { data: sanitize(clone(SEED)), prefs: Object.assign({}, PREF0) };
+}
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify({ v:1, data:D, prefs:P })); } catch (e) { storeOK = false; } }
+function uid(prefix){ return prefix + (++D.seq); }
+
+/* indexes rebuilt after every change */
+const HON = /^(श्रीमती|श्रीमति|श्री|सुश्री|कुमारी|डॉ\.?|Dr\.?|Mr\.?|Mrs\.?|Ms\.?|Smt\.?|Shri\.?)\s+/i;
+const baseName = n => String(n || '').replace(HON, '').trim();
+function reindex(){
+  M = { t:{}, c:{}, s:{}, p:{}, o:{}, u:{}, sc:{} };
+  D.teachers.forEach(x => M.t[x.id] = x); D.classes.forEach(x => M.c[x.id] = x); D.subjects.forEach(x => M.s[x.id] = x);
+  D.periods.forEach(x => M.p[x.id] = x); D.posts.forEach(x => M.o[x.id] = x); D.duties.forEach(x => M.u[x.id] = x); D.schedules.forEach(x => M.sc[x.id] = x);
+  PN = {}; let n = 0; D.periods.forEach(p => { if (p.kind === 'period') PN[p.id] = ++n; });
+  SH = {}; const firsts = {};
+  D.teachers.forEach(x => { const w = baseName(x.name).split(/\s+/)[0]; firsts[w] = (firsts[w] || 0) + 1; });
+  D.teachers.forEach(x => {
+    if (x.short) { SH[x.id] = x.short; return; }
+    const w = baseName(x.name).split(/\s+/).filter(Boolean);
+    SH[x.id] = !w.length ? x.name : (firsts[w[0]] > 1 && w[1]) ? w[0] + ' ' + w[1][0] + '.' : w[0];
+  });
+  const cpd = {}, tpd = {}, bad = new Set(), tconf = [], covl = [];
+  D.slots.forEach(e => e.d.forEach(d => {
+    if (!D.days.includes(d)) return;
+    const a = (cpd[e.c] = cpd[e.c] || {}); const b = (a[e.p] = a[e.p] || {});
+    if (b[d]) { covl.push({ c:e.c, p:e.p, d, a:b[d].id, b:e.id }); bad.add(e.id); bad.add(b[d].id); } else b[d] = e;
+    if (e.t) { const x = (tpd[e.t] = tpd[e.t] || {}); const y = (x[e.p] = x[e.p] || {}); (y[d] = y[d] || []).push(e); }
+  }));
+  Object.keys(tpd).forEach(tid => { const tt = M.t[tid]; if (!tt || tt.free) return;
+    Object.keys(tpd[tid]).forEach(p => Object.keys(tpd[tid][p]).forEach(d => { const arr = tpd[tid][p][d]; if (arr.length > 1) { tconf.push({ t:tid, p, d:+d, ids:arr.map(z => z.id) }); arr.forEach(z => bad.add(z.id)); } })); });
+  IDX = { cpd, tpd, bad, tconf, covl };
+}
+const cellE = (c, p, d) => (IDX.cpd[c] && IDX.cpd[c][p] && IDX.cpd[c][p][d]) || null;
+const tE = (tid, p, d) => (IDX.tpd[tid] && IDX.tpd[tid][p] && IDX.tpd[tid][p][d]) || [];
+const loadOf = tid => D.slots.reduce((n, e) => e.t === tid ? n + e.d.filter(d => D.days.includes(d)).length : n, 0);
+const periodsOnly = () => D.periods.filter(p => p.kind === 'period');
+const tName = id => (M.t[id] ? M.t[id].name : '');
+const sName = id => (M.s[id] ? M.s[id].name : '');
+
+function snapUndo(){ const it = { s:JSON.stringify(D), b:null }; undoStack.push(it); if (undoStack.length > 30) undoStack.shift(); return it; }
+function mutate(fn, bulk){
+  const it = snapUndo(), before = JSON.parse(it.s);
+  fn(); it.b = recordChange(before, D, bulk); afterChange();
+}
+function afterChange(){ reindex(); persist(); render(); }
+function undo(){
+  const it = undoStack.pop(); if (!it) return;
+  D = sanitize(JSON.parse(it.s)); if (it.b) { H.log = H.log.filter(x => x.b !== it.b); persistHist(); }
+  afterChange(); toast(t('undone'));
+}
+function setPref(k, v){ P[k] = v; persist(); }
+
+/* periods + schedules */
+function activeSched(){
+  if (P.sched !== 'auto' && M.sc[P.sched]) return M.sc[P.sched];
+  const n = new Date(), md = pad(n.getMonth() + 1) + '-' + pad(n.getDate());
+  for (const s of D.schedules) { const inr = s.from <= s.to ? (md >= s.from && md <= s.to) : (md >= s.from || md <= s.to); if (inr) return s; }
+  return D.schedules[0];
+}
+const schedName = s => s.name || (s.key ? t(s.key) : '') || '—';
+function ptime(p, sc){
+  sc = sc || activeSched(); const x = p.times && p.times[sc.id];
+  if (x && x[0] && x[1]) return x;
+  for (const k in (p.times || {})) if (p.times[k] && p.times[k][0]) return p.times[k];
+  return ['', ''];
+}
+function plabel(p){ if (p.name) return p.name; if (p.kind === 'period') return ordFull(PN[p.id] || 1); return t(p.kind === 'assembly' ? 'assembly' : p.kind === 'recess' ? 'recess' : 'breakk'); }
+const pshort = p => p.kind === 'period' ? String(PN[p.id]) : '';
+function fmtT(s, compact){
+  if (!s) return '–'; const [h, m] = s.split(':').map(Number);
+  if (!P.t12) return pad(h) + ':' + pad(m);
+  const h12 = h % 12 || 12; return h12 + ':' + pad(m) + (compact ? '' : (h < 12 ? ' AM' : ' PM'));
+}
+const subjLabel = (s, long) => !s ? '—' : (long ? s.name : (s.short || s.name));
+
+/* ================= sheet / toast ================= */
+let ED = null, EF = null;
+function dropSheetDom(){ const w = $('#sheetwrap'); if (w) w.remove(); }
+function showSheet(html){
+  dropSheetDom();
+  const w = document.createElement('div'); w.id = 'sheetwrap';
+  w.innerHTML = `<div class="scrim" data-act="sheet-close"></div><div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
+  document.body.appendChild(w); document.body.classList.add('noscroll');
+  requestAnimationFrame(() => { const s = w.querySelector('.sheet'); if (!s) return; w.querySelector('.scrim').classList.add('open'); s.classList.add('open'); });
+}
+function updateSheet(html){
+  const s = $('#sheetwrap .sheet'); if (!s) return; const b = $('.sheet-b', s), y = b ? b.scrollTop : 0;
+  s.innerHTML = html; const b2 = $('.sheet-b', s); if (b2) b2.scrollTop = y;
+}
+function closeSheet(){ dropSheetDom(); document.body.classList.remove('noscroll'); ED = null; EF = null; }
+const sheetHead = (title, sub) => `<div class="sheet-h"><div><h3>${title}</h3>${sub ? `<small>${sub}</small>` : ''}</div><button class="icon-btn sm" data-act="sheet-close" aria-label="${esc(t('close'))}">${ic('x')}</button></div>`;
+let toastT = 0;
+function toast(msg, opt = {}){
+  const old = $('.toast'); if (old) old.remove(); clearTimeout(toastT);
+  const el = document.createElement('div'); el.className = 'toast' + (opt.err ? ' err' : ''); el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${esc(msg)}</span>${opt.undo ? `<button data-act="undo">${esc(t('undo'))}</button>` : ''}`;
+  document.body.appendChild(el); toastT = setTimeout(() => el.remove(), opt.undo ? 6000 : 2600);
+}
+function confirmSheet(title, msg, yesLabel, onYes){
+  EF = { yes: onYes };
+  showSheet(sheetHead(esc(title)) + `<div class="sheet-b"><p>${esc(msg)}</p></div><div class="sheet-f"><button class="btn" data-act="sheet-close">${esc(t('cancel'))}</button><button class="btn dng fill" data-act="confirm-yes">${esc(yesLabel || t('yes'))}</button></div>`);
+}
+function copyText(s){
+  const done = () => toast(t('copied'));
+  const fb = () => { const ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast(t('fileFail'), { err:1 }); } ta.remove(); };
+  try { navigator.clipboard.writeText(s).then(done, fb); } catch (e) { fb(); }
+}
+
+/* ================= period editor (the heart of the app) ================= */
+function openCell(c, p, o = {}){
+  const drafts = D.slots.filter(e => e.c === c && e.p === p).map(e => ({ id:e.id, t:e.t, s:e.s, d:[...e.d] }));
+  if (!drafts.length || (o.d && !cellE(c, p, o.d))) {
+    let days = [];
+    if (o.d) { const i = D.days.indexOf(o.d); let a = i, b = i; while (a > 0 && !cellE(c, p, D.days[a - 1])) a--; while (b < D.days.length - 1 && !cellE(c, p, D.days[b + 1])) b++; days = D.days.slice(a, b + 1); }
+    else days = D.days.filter(d => !cellE(c, p, d));
+    if (!days.length) days = [...D.days];
+    drafts.push({ id:null, t:'', s:'', d:days });
+  }
+  ED = { c, p, drafts, focus:o.e || null };
+  showSheet(editorHTML());
+}
+function busyInfo(dr){
+  if (!dr.t || (M.t[dr.t] && M.t[dr.t].free)) return null;
+  const by = {};
+  dr.d.forEach(d => tE(dr.t, ED.p, d).forEach(e => { if (e.c === ED.c) return; (by[e.c + '|' + e.s] = by[e.c + '|' + e.s] || { c:e.c, s:e.s, d:[] }).d.push(d); }));
+  const k = Object.values(by); return k.length ? k : null;
+}
+function editorHTML(){
+  const cl = M.c[ED.c], pd = M.p[ED.p], [s, e] = ptime(pd);
+  let h = sheetHead(esc(cl.name) + ' · ' + esc(plabel(pd)), esc(fmtT(s) + ' – ' + fmtT(e)));
+  h += '<div class="sheet-b">';
+  ED.drafts.forEach((dr, i) => {
+    const sameS = dr.s ? D.teachers.filter(x => x.subject === dr.s) : [];
+    const rest = D.teachers.filter(x => !sameS.includes(x));
+    const opt = x => { const b = busyInfo({ t:x.id, d:dr.d }); return `<option value="${x.id}"${dr.t === x.id ? ' selected' : ''}>${esc(x.name)}${b ? ' · ' + esc(t('busy')) : ''}</option>`; };
+    const tsel = `<select data-chg="ed-t" data-i="${i}" aria-label="${esc(t('teacher'))}"><option value="">${esc(t('chooseTeacher'))}</option>` +
+      (sameS.length ? `<optgroup label="${esc(t('sameSubject'))}">${sameS.map(opt).join('')}</optgroup><optgroup label="${esc(t('otherTeachers'))}">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join('')) + '</select>';
+    const ssel = `<select data-chg="ed-s" data-i="${i}" aria-label="${esc(t('subject'))}"><option value="">${esc(t('chooseSubject'))}</option>${D.subjects.map(x => `<option value="${x.id}"${dr.s === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+    const chips = D.days.map(d => `<button class="chip${dr.d.includes(d) ? ' on' : ''}" data-act="ed-day" data-i="${i}" data-d="${d}" aria-pressed="${dr.d.includes(d)}">${esc(dayS(d))}</button>`).join('') +
+      `<button class="chip" data-act="ed-alldays" data-i="${i}">${esc(t('allDays'))}</button>`;
+    const bz = busyInfo(dr);
+    const warn = bz ? bz.map(b => `<div class="warnbox bad">${ic('warn')}<span>${esc(t('warnBusy', tName(dr.t), b.d.map(dayS).join(', '), (M.c[b.c] ? M.c[b.c].name : '') + (b.s ? ' ' + sName(b.s) : '')))}</span></div>`).join('') : '';
+    h += `<div class="dcard${ED.focus && ED.focus === dr.id ? ' focus' : ''}"><div class="field"><label>${esc(t('subject'))}</label>${ssel}</div><div class="field"><label>${esc(t('teacher'))}</label>${tsel}</div>` +
+      `<div class="field"><label>${esc(t('days'))}</label><div class="chips wrapc">${chips}</div></div>${warn}` +
+      (ED.drafts.length > 1 || dr.id ? `<div class="top-r"><span></span><button class="btn sm dng" data-act="ed-rm" data-i="${i}">${ic('trash')} ${esc(t('removeEntry'))}</button></div>` : '') + '</div>';
+  });
+  h += `<button class="btn sm" data-act="ed-add">${ic('plus')} ${esc(t('addEntry'))}</button></div>`;
+  h += `<div class="sheet-f"><button class="btn" data-act="sheet-close">${esc(t('cancel'))}</button><button class="btn pri" data-act="ed-save">${esc(t('save'))}</button></div>`;
+  return h;
+}
+function edSave(){
+  const ds = ED.drafts;
+  for (const d of ds) { if (!d.s && !d.t) return toast(t('errNeed'), { err:1 }); if (!d.d.length) return toast(t('errDays'), { err:1 }); }
+  const seen = {}; for (const d of ds) for (const x of d.d) { if (seen[x]) return toast(t('errOverlap'), { err:1 }); seen[x] = 1; }
+  const { c, p } = ED;
+  mutate(() => {
+    const keep = new Set(ds.map(d => d.id).filter(Boolean));
+    D.slots = D.slots.filter(e => !(e.c === c && e.p === p) || keep.has(e.id));
+    ds.forEach(d => {
+      const days = [...d.d].sort(sortNum);
+      if (d.id) { const e = D.slots.find(x => x.id === d.id); if (e) { e.t = d.t; e.s = d.s; e.d = days; } }
+      else D.slots.push({ id:uid('e'), c, p, t:d.t, s:d.s, d:days });
+    });
+  });
+  closeSheet(); toast(t('saved'), { undo:1 });
+}
+
+/* ================= entity forms (teachers, classes, subjects, ...) ================= */
+const fld = (label, inner, hint) => `<div class="field"><label>${esc(label)}</label>${inner}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`;
+const tin = (name, val, extra = '') => `<input type="text" name="${name}" value="${esc(val)}" autocomplete="off" ${extra}>`;
+const selHTML = (name, opts, val) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const HUES = [0, 28, 52, 95, 145, 168, 190, 215, 248, 272, 305, 335];
+function hueSwatches(name, cur){
+  const list = HUES.includes(cur) ? HUES : [...HUES, cur];
+  return `<div class="swatches">${list.map(h => `<label class="sw"><input type="radio" name="${name}" value="${h}"${h === cur ? ' checked' : ''} aria-label="${h}"><span style="--c:${h}"></span></label>`).join('')}</div>`;
+}
+const KINDS = { teacher:{ list:'teachers', title:['newTeacher','editTeacher'] }, class:{ list:'classes', title:['newClass','editClass'] }, subject:{ list:'subjects', title:['newSubject','editSubject'] },
+  post:{ list:'posts', title:['newPost','editPost'] }, duty:{ list:'duties', title:['newDuty','editDuty'] }, period:{ list:'periods', title:['newPeriod','editPer'] }, sched:{ list:'schedules', title:['newSched','editSched'] } };
+function openEntity(kind, id){
+  const cfg = KINDS[kind]; const item = id ? D[cfg.list].find(x => x.id === id) : null;
+  let body = '';
+  if (kind === 'teacher') {
+    const x = item || { name:'', short:'', post:'', subject:'', classTeacher:'', duties:[], free:false };
+    body = fld(t('fName'), tin('name', x.name, 'required')) + fld(t('fShort'), tin('short', x.short), t('fShortH')) +
+      fld(t('fPost'), selHTML('post', [['', t('none')], ...D.posts.map(o => [o.id, o.name])], x.post)) +
+      fld(t('fSubject'), selHTML('subject', [['', t('none')], ...D.subjects.map(o => [o.id, o.name])], x.subject)) +
+      fld(t('fCT'), tin('classTeacher', x.classTeacher)) +
+      (D.duties.length ? fld(t('fDuties'), `<div class="chips wrapc">${D.duties.map(u => `<label class="chk"><input type="checkbox" name="duties" value="${u.id}"${x.duties.includes(u.id) ? ' checked' : ''}><span>${esc(u.name)}</span></label>`).join('')}</div>`) : '') +
+      `<div class="switch"><div><b>${esc(t('fIgnore'))}</b><div class="hint" style="font-size:.76rem;color:var(--muted)">${esc(t('fIgnoreH'))}</div></div><input type="checkbox" name="free" role="switch"${x.free ? ' checked' : ''}></div>`;
+  } else if (kind === 'class' || kind === 'duty') {
+    body = fld(t('fName'), tin('name', item ? item.name : '', 'required'));
+  } else if (kind === 'subject') {
+    const x = item || { name:'', short:'', hue:HUES[D.subjects.length % HUES.length] };
+    body = fld(t('fName'), tin('name', x.name, 'required')) + fld(t('fShort'), tin('short', x.short, 'maxlength="9"'), t('fShortH')) + fld(t('fColor'), hueSwatches('hue', x.hue));
+  } else if (kind === 'post') {
+    const x = item || { name:'', expected:'' };
+    body = fld(t('fName'), tin('name', x.name, 'required')) + fld(t('fExpected'), `<input type="number" name="expected" min="0" max="60" inputmode="numeric" value="${x.expected == null ? '' : x.expected}">`);
+  } else if (kind === 'period') {
+    const x = item || { kind:'period', name:'', times:{} };
+    body = fld(t('fKind'), selHTML('kind', [['period', t('kPeriod')], ['assembly', t('kAssembly')], ['recess', t('kRecess')], ['break', t('kBreak')]], x.kind)) + fld(t('fLabel'), tin('name', x.name), t('fLabelH')) +
+      `<div class="field"><label>${esc(t('times'))}</label><div class="timegrid">` + D.schedules.map(s => { const tm = (x.times && x.times[s.id]) || ['', '']; return `<span class="lbl">${esc(schedName(s))}</span><input type="time" name="ts_${s.id}" value="${esc(tm[0])}" aria-label="${esc(schedName(s) + ' ' + t('start'))}"><input type="time" name="te_${s.id}" value="${esc(tm[1])}" aria-label="${esc(schedName(s) + ' ' + t('end'))}">`; }).join('') + '</div></div>';
+  } else if (kind === 'sched') {
+    const x = item || { name:'', from:'01-01', to:'12-31' };
+    const md = (nm, v) => { const [m, d] = v.split('-').map(Number); return `<div class="two">${selHTML(nm + 'M', t('mon').map((n, i) => [i + 1, n]), m)}${selHTML(nm + 'D', Array.from({ length:31 }, (_, i) => [i + 1, i + 1]), d)}</div>`; };
+    body = fld(t('fName'), tin('name', x.name || (x.key ? t(x.key) : ''), 'required')) + fld(t('fFrom'), md('f', x.from)) + fld(t('fTo'), md('e', x.to));
+  }
+  const title = t(cfg.title[item ? 1 : 0]);
+  EF = { kind, id: id || null };
+  showSheet(sheetHead(esc(title)) + `<form data-form="entity"><div class="sheet-b">${body}</div><div class="sheet-f">` +
+    (item ? `<button type="button" class="btn dng" data-act="ent-del" data-kind="${kind}" data-id="${id}" aria-label="${esc(t('del'))}">${ic('trash')}</button>` : `<button type="button" class="btn" data-act="sheet-close">${esc(t('cancel'))}</button>`) +
+    `<button type="submit" class="btn pri">${esc(t('save'))}</button></div></form>`);
+  setTimeout(() => { const f = $('#sheetwrap input[name=name]'); if (f && !item) f.focus(); }, 280);
+}
+function entitySubmit(form){
+  const { kind, id } = EF; const cfg = KINDS[kind]; const fd = new FormData(form); const g = k => String(fd.get(k) == null ? '' : fd.get(k)).trim();
+  if (['teacher','class','subject','post','duty','sched'].includes(kind) && !g('name')) { toast(t('errName'), { err:1 }); return; }
+  mutate(() => {
+    const list = D[cfg.list]; let x = id ? list.find(z => z.id === id) : null;
+    const isNew = !x; if (isNew) { x = { id: uid(kind[0]) }; }
+    if (kind === 'teacher') { x.name = g('name'); x.short = g('short'); x.post = g('post'); x.subject = g('subject'); x.classTeacher = g('classTeacher'); x.duties = fd.getAll('duties'); x.free = fd.get('free') === 'on'; }
+    else if (kind === 'class' || kind === 'duty') x.name = g('name');
+    else if (kind === 'subject') { x.name = g('name'); x.short = g('short'); x.hue = +g('hue') || 0; }
+    else if (kind === 'post') { x.name = g('name'); x.expected = g('expected') === '' ? null : +g('expected'); }
+    else if (kind === 'period') { x.kind = g('kind'); x.name = g('name'); x.times = {}; D.schedules.forEach(s => { const a = g('ts_' + s.id), b = g('te_' + s.id); if (a && b) x.times[s.id] = [a, b]; }); }
+    else if (kind === 'sched') { x.name = g('name'); if (x.key && x.name === t(x.key)) x.name = ''; x.from = pad(+g('fM')) + '-' + pad(+g('fD')); x.to = pad(+g('eM')) + '-' + pad(+g('eD')); }
+    if (isNew) { if (kind === 'period') { x.times = x.times || {}; } list.push(x); }
+  });
+  closeSheet(); toast(t('saved'), { undo:1 });
+}
+function entityDelete(kind, id){
+  const cfg = KINDS[kind]; const x = D[cfg.list].find(z => z.id === id); if (!x) return;
+  const nm = kind === 'period' ? plabel(x) : x.name; let msg = t('delGeneric'), n = 0;
+  if (kind === 'teacher') { n = D.slots.filter(e => e.t === id).length; if (n) msg = t('delT', n); }
+  if (kind === 'class') { n = D.slots.filter(e => e.c === id).length; if (n) msg = t('delC', n); }
+  if (kind === 'subject') { n = D.slots.filter(e => e.s === id).length; if (n) msg = t('delS', n); }
+  if (kind === 'period') { n = D.slots.filter(e => e.p === id).length; if (n) msg = t('delPd', n); }
+  if (kind === 'sched') { if (D.schedules.length < 2) return toast(t('errDays'), { err:1 }); msg = t('delSched'); }
+  confirmSheet(t('delConfirmT', nm), msg, t('del'), () => {
+    mutate(() => {
+      D[cfg.list] = D[cfg.list].filter(z => z.id !== id);
+      if (kind === 'teacher') D.slots.forEach(e => { if (e.t === id) e.t = ''; });
+      if (kind === 'class') D.slots = D.slots.filter(e => e.c !== id);
+      if (kind === 'subject') { D.slots.forEach(e => { if (e.s === id) e.s = ''; }); D.teachers.forEach(z => { if (z.subject === id) z.subject = ''; }); }
+      if (kind === 'period') D.slots = D.slots.filter(e => e.p !== id);
+      if (kind === 'post') D.teachers.forEach(z => { if (z.post === id) z.post = ''; });
+      if (kind === 'duty') D.teachers.forEach(z => { z.duties = z.duties.filter(u => u !== id); });
+      D.slots = D.slots.filter(e => e.t || e.s);
+      if (kind === 'sched' && P.sched === id) P.sched = 'auto';
+    });
+    closeSheet(); toast(t('deleted'), { undo:1 });
+  });
+}
+function moveItem(listName, id, dir){
+  mutate(() => { const a = D[listName]; const i = a.findIndex(x => x.id === id), j = i + dir; if (i < 0 || j < 0 || j >= a.length) return; const [x] = a.splice(i, 1); a.splice(j, 0, x); });
+}
+
+/* ================= history: change log + versions + report ================= */
+const HKEY = 'tt-app-hist-v1';
+let H = { log:[], versions:[], batch:0, vseq:0 };
+function loadHist(){
+  try { const o = JSON.parse(localStorage.getItem(HKEY) || 'null'); if (o && Array.isArray(o.log) && Array.isArray(o.versions)) return Object.assign({ batch:0, vseq:0 }, o); } catch (e) {}
+  return { log:[], versions:[], batch:0, vseq:0 };
+}
+function persistHist(){
+  if (!storeOK) return;
+  for (let i = 0; i < 8; i++) {
+    try { localStorage.setItem(HKEY, JSON.stringify(H)); return; }
+    catch (e) {
+      const ai = H.versions.findIndex(v => v.auto && !v.base);
+      if (ai >= 0) H.versions.splice(ai, 1); else if (H.versions.length > 2) H.versions.splice(0, 1); else if (H.log.length > 60) H.log.splice(0, 60); else { storeOK = false; return; }
+    }
+  }
+}
+const dkey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+function fmtDate(ts){ const d = new Date(ts); return dayL(d.getDay() || 7) + ', ' + d.getDate() + ' ' + t('mon')[d.getMonth()] + ' ' + d.getFullYear(); }
+function fmtClock(ts){ const d = new Date(ts); return fmtT(pad(d.getHours()) + ':' + pad(d.getMinutes())); }
+const fmtStamp = ts => { const d = new Date(ts); return d.getDate() + ' ' + t('mon')[d.getMonth()] + ' ' + fmtClock(ts); };
+
+/* ---- versions ---- */
+const countsOf = d => ({ t:d.teachers.length, c:d.classes.length, e:d.slots.length });
+function addVersion(d, o = {}){
+  const v = { id:'v' + (++H.vseq), ts:Date.now(), name:o.name || '', auto:!!o.auto, base:!!o.base, n:countsOf(d), data:JSON.stringify(d) };
+  H.versions.push(v);
+  while (H.versions.length > 20) { const i = H.versions.findIndex(x => x.auto && !x.base); H.versions.splice(i >= 0 ? i : 0, 1); }
+  return v;
+}
+function ensureBaseline(){ if (!H.versions.length) { addVersion(D, { auto:true, base:true }); persistHist(); } }
+const versionLabel = v => v.name || (v.base ? t('vBase') : t('vAuto') + ' · ' + fmtStamp(v.ts));
+
+/* ---- diff ---- */
+const pnumIn = (d, pid) => { let n = 0; for (const p of d.periods) { if (p.kind === 'period') n++; if (p.id === pid) return p.kind === 'period' ? n : 0; } return 0; };
+const FIELD_KEY = { name:'fName', short:'fShort', post:'fPost', subject:'fSubject', classTeacher:'fCT', duties:'fDuties', free:'fIgnore', hue:'fColor', expected:'fExpected', kind:'fKind', times:'times', from:'fFrom', to:'fTo' };
+const FIELDS = { teacher:['name','short','post','subject','classTeacher','duties','free'], class:['name'], subject:['name','short','hue'], post:['name','expected'], duty:['name'], period:['kind','name','times'], sched:['name','from','to'] };
+const LISTS = [['teachers','teacher'], ['classes','class'], ['subjects','subject'], ['posts','post'], ['duties','duty'], ['periods','period'], ['schedules','sched']];
+function diffSlots(a, b){
+  const cm = d => { const m = {}; d.slots.forEach(e => e.d.forEach(day => { m[e.c + '|' + e.p + '|' + day] = { t:e.t, s:e.s }; })); return m; };
+  const ma = cm(a), mb = cm(b), keys = new Set([...Object.keys(ma), ...Object.keys(mb)]), groups = {};
+  const hasC = (d, id) => d.classes.some(z => z.id === id), hasP = (d, id) => d.periods.some(z => z.id === id);
+  keys.forEach(k => {
+    const x = ma[k], y = mb[k]; if (x && y && x.t === y.t && x.s === y.s) return;
+    const [c, p, day] = k.split('|');
+    if (!(hasC(a, c) && hasC(b, c) && hasP(a, p) && hasP(b, p))) return;           /* class or period itself was added/removed: logged once as that */
+    if (x && y && x.s === y.s && !y.t && x.t && !b.teachers.some(z => z.id === x.t)) return; /* teacher deleted */
+    if (x && y && x.t === y.t && !y.s && x.s && !b.subjects.some(z => z.id === x.s)) return; /* subject deleted */
+    const op = !x ? 'add' : !y ? 'del' : 'chg';
+    const gk = [c, p, op, x ? x.t + '/' + x.s : '', y ? y.t + '/' + y.s : ''].join('|');
+    (groups[gk] = groups[gk] || { c, p, op, from:x || null, to:y || null, days:[] }).days.push(+day);
+  });
+  const nm = (d, side) => { if (!side) return null; const tt = d.teachers.find(z => z.id === side.t), ss = d.subjects.find(z => z.id === side.s); return { t:tt ? tt.name : '', tid:side.t || '', s:ss ? ss.name : '' }; };
+  return Object.values(groups).map(g => {
+    const cl = b.classes.find(z => z.id === g.c);
+    return { ty:'slot', op:g.op, cid:g.c, cn:cl ? cl.name : '', pid:g.p, pn:pnumIn(b, g.p), days:g.days.sort(sortNum), from:nm(a, g.from), to:nm(b, g.to), tids:[g.from && g.from.t, g.to && g.to.t].filter(Boolean) };
+  }).sort((x, y) => x.cn.localeCompare(y.cn) || x.pn - y.pn);
+}
+function diffLists(a, b){
+  const out = [];
+  for (const [ln, ty] of LISTS) {
+    const A = a[ln] || [], B = b[ln] || [], ma = new Map(A.map(x => [x.id, x])), mb = new Map(B.map(x => [x.id, x]));
+    const info = (d, x) => ty === 'period' ? { nm:x.name || '', pk:x.kind, pn:pnumIn(d, x.id) } : { nm:x.name || (x.key ? t(x.key) : '') };
+    B.forEach(x => {
+      const o = ma.get(x.id);
+      if (!o) { out.push(Object.assign({ ty, op:'add', id:x.id }, info(b, x))); return; }
+      const f = FIELDS[ty].filter(k => JSON.stringify(o[k] == null ? '' : o[k]) !== JSON.stringify(x[k] == null ? '' : x[k]));
+      if (!f.length) return;
+      const e = Object.assign({ ty, op:'edit', id:x.id, f }, info(b, x));
+      if (f.includes('name') && o.name) e.old = o.name;
+      if (f.includes('times')) {
+        e.tm = b.schedules.map(s => { const p = (o.times || {})[s.id], q = (x.times || {})[s.id], tx = v => v && v[0] ? v[0] + '–' + v[1] : '—'; return tx(p) !== tx(q) ? { sc:s.name || (s.key ? t(s.key) : ''), a:tx(p), b:tx(q) } : null; }).filter(Boolean);
+        e.f = f.filter(k => k !== 'times' || !e.tm.length);
+        if (!e.f.length && !e.tm.length) return;
+      }
+      out.push(e);
+    });
+    A.forEach(x => { if (!mb.has(x.id)) out.push(Object.assign({ ty, op:'del', id:x.id }, info(a, x))); });
+    const ia = A.filter(x => mb.has(x.id)).map(x => x.id).join(), ib = B.filter(x => ma.has(x.id)).map(x => x.id).join();
+    if (ia !== ib) out.push({ ty, op:'order' });
+  }
+  return out;
+}
+function diffAll(a, b){
+  const out = [...diffSlots(a, b), ...diffLists(a, b)];
+  if (JSON.stringify(a.days) !== JSON.stringify(b.days)) out.push({ ty:'days', op:'edit', from:a.days, to:b.days });
+  if ((a.school || '') !== (b.school || '')) out.push({ ty:'school', op:'edit', from:a.school || '', to:b.school || '' });
+  return out;
+}
+function recordChange(a, b, bulk){
+  const ents = bulk ? [bulk] : diffAll(a, b);
+  if (!ents.length) return null;
+  const today = dkey(Date.now());
+  if (!H.versions.some(v => dkey(v.ts) === today)) addVersion(a, { auto:true });
+  const bid = ++H.batch, ts = Date.now();
+  ents.forEach((e, i) => H.log.push(Object.assign({ id:bid + '.' + i, i, ts, b:bid, by:P.by || '' }, e)));
+  if (H.log.length > 800) H.log.splice(0, H.log.length - 800);
+  persistHist();
+  return bid;
+}
+
+/* ---- wording ---- */
+function dayText(days){
+  const ds = [...days].sort(sortNum);
+  if (ds.length === D.days.length && ds.every((x, i) => x === D.days[i])) return t('allDays');
+  const consec = ds.length >= 3 && ds.every((x, i) => i === 0 || x === ds[i - 1] + 1);
+  return consec ? dayS(ds[0]) + '–' + dayS(ds[ds.length - 1]) : ds.map(dayS).join(', ') || '—';
+}
+const stText = x => x ? ([x.s, x.t].filter(Boolean).join(' · ') || '—') : '—';
+function entryText(e){
+  if (e.ty === 'slot') {
+    const title = e.cn + ' · ' + (e.pn ? ordFull(e.pn) : t('periodWord')), dt = dayText(e.days);
+    if (e.op === 'add') return { ico:'plus', title, detail:dt + ' · ' + t('hAdded') + ': ' + stText(e.to) };
+    if (e.op === 'del') return { ico:'trash', title, detail:dt + ' · ' + t('hRemoved') + ': ' + stText(e.from) };
+    return { ico:'edit', title, detail:dt + ' · ' + stText(e.from) + ' → ' + stText(e.to) };
+  }
+  if (e.ty === 'bulk') return { ico:'refresh', title:t({ import:'hBImport', reset:'hBReset', clear:'hBClear', restore:'hBRestore' }[e.op] || 'hBReset', e.nm || ''), detail:'' };
+  if (e.ty === 'days') return { ico:'cal', title:t('hDays'), detail:dayText(e.from) + ' → ' + dayText(e.to) };
+  if (e.ty === 'school') return { ico:'home', title:t('hSchool'), detail:(e.from || '—') + ' → ' + (e.to || '—') };
+  const tl = t('ty_' + e.ty);
+  let nm = e.nm; if (e.ty === 'period') nm = e.nm || (e.pk === 'period' ? ordFull(e.pn) : t(e.pk === 'assembly' ? 'assembly' : e.pk === 'recess' ? 'recess' : 'breakk'));
+  if (e.op === 'order') return { ico:'arrup', title:tl + ' ' + t('hOrder'), detail:'' };
+  if (e.op === 'add') return { ico:'plus', title:tl + ' ' + t('hAdded') + ': ' + nm, detail:'' };
+  if (e.op === 'del') return { ico:'trash', title:tl + ' ' + t('hRemoved') + ': ' + nm, detail:'' };
+  const det = [];
+  if (e.old) det.push(e.old + ' → ' + e.nm);
+  const fl = (e.f || []).filter(k => !(k === 'name' && e.old)); if (fl.length) det.push(t('hChanged') + ': ' + fl.map(k => t(FIELD_KEY[k] || k)).join(', '));
+  if (e.tm && e.tm.length) det.push(e.tm.map(x => x.sc + ' ' + x.a + ' → ' + x.b).join('; '));
+  return { ico:'edit', title:tl + ' ' + t('hChanged') + ': ' + nm, detail:det.join(' · ') };
+}
+
+/* ---- filters ---- */
+function filteredLog(){
+  const now = Date.now(), st = new Date(); st.setHours(0, 0, 0, 0);
+  const from = V.hr === 'today' ? st.getTime() : V.hr === '7' ? now - 7 * 864e5 : V.hr === '30' ? now - 30 * 864e5 : 0;
+  return H.log.filter(e => {
+    if (e.ts < from) return false;
+    if (V.hty !== 'all') { if (V.hty === 'other') { if (['slot', 'teacher', 'class', 'subject'].includes(e.ty)) return false; } else if (e.ty !== V.hty) return false; }
+    if (V.hc && !(e.cid === V.hc || (e.ty === 'class' && e.id === V.hc))) return false;
+    if (V.ht2 && !((e.tids && e.tids.includes(V.ht2)) || (e.ty === 'teacher' && e.id === V.ht2))) return false;
+    return true;
+  }).sort((a, b) => (b.ts - a.ts) || (b.b - a.b) || (a.i - b.i));
+}
+
+/* ---- screens ---- */
+function histVersions(){
+  let h = `<button class="btn pri block" data-act="ver-save">${ic('save')} ${esc(t('vSave'))}</button><div class="sec">${esc(t('hVer'))}</div><div class="list">`;
+  [...H.versions].reverse().forEach(v => {
+    h += `<div class="li" style="flex-direction:column;align-items:stretch;gap:8px"><div class="tx"><b style="white-space:normal">${esc(versionLabel(v))}</b><small class="wr">${esc(fmtDate(v.ts) + ' · ' + fmtClock(v.ts))} · ${esc(t('importSum', v.n.t, v.n.c, v.n.e))}</small></div>` +
+      `<div class="row-actions"><button class="btn sm" data-act="ver-view" data-id="${v.id}">${esc(t('vView'))}</button><button class="btn sm" data-act="ver-restore" data-id="${v.id}">${esc(t('vRestore'))}</button><button class="btn sm dng" data-act="ver-del" data-id="${v.id}" aria-label="${esc(t('del'))}">${ic('trash')}</button></div></div>`;
+  });
+  return h + '</div>';
+}
+function histLog(){
+  const chip = (act, v, cur, k) => `<button class="chip${cur === v ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(k))}</button>`;
+  let h = `<div class="chips">${[['all', 'hAll'], ['today', 'hToday'], ['7', 'h7'], ['30', 'h30']].map(([v, k]) => chip('hr', v, V.hr, k)).join('')}</div>` +
+    `<div class="chips">${[['all', 'hAll'], ['slot', 'hTySlot'], ['teacher', 'hTyTeacher'], ['class', 'hTyClass'], ['subject', 'hTySubject'], ['other', 'hTyOther']].map(([v, k]) => chip('hty', v, V.hty, k)).join('')}</div>` +
+    `<div class="two" style="margin:6px 0 4px"><select data-chg="hc" aria-label="${esc(t('byClass'))}"><option value="">${esc(t('hAnyClass'))}</option>${D.classes.map(x => `<option value="${x.id}"${V.hc === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` +
+    `<select data-chg="ht2" aria-label="${esc(t('teacher'))}"><option value="">${esc(t('hAnyTeacher'))}</option>${D.teachers.map(x => `<option value="${x.id}"${V.ht2 === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`;
+  if (!H.log.length) return h + `<div class="empty-state"><b>${esc(t('hNone'))}</b></div>`;
+  const list = filteredLog();
+  if (!list.length) return h + `<div class="empty-state">${esc(t('hNoMatch'))}</div>`;
+  const cnt = {}; list.forEach(e => { const k = dkey(e.ts); cnt[k] = (cnt[k] || 0) + 1; });
+  let cur = '', open = false;
+  list.slice(0, 300).forEach(e => {
+    const k = dkey(e.ts);
+    if (k !== cur) { if (open) h += '</div>'; cur = k; open = true; h += `<div class="sec">${esc(fmtDate(e.ts))} · ${esc(t('hCount', cnt[k]))}</div><div class="list">`; }
+    const x = entryText(e);
+    h += `<div class="li hi"><span class="ico">${ic(x.ico)}</span><span class="tx"><b style="white-space:normal">${esc(x.title)}</b>${x.detail ? `<small class="wr">${esc(x.detail)}</small>` : ''}</span><span class="when">${esc(fmtClock(e.ts))}${e.by ? '<br>' + esc(e.by) : ''}</span></div>`;
+  });
+  if (open) h += '</div>';
+  if (list.length > 300) h += `<p class="stat">+${list.length - 300} …</p>`;
+  h += `<div class="sec">${esc(t('hExport'))}</div><div class="list"><button class="li" data-act="hist-copy"><span class="ico">${ic('copy')}</span><span class="tx"><b>${esc(t('hCopy'))}</b></span></button>` +
+    `<button class="li" data-act="hist-csv"><span class="ico">${ic('file')}</span><span class="tx"><b>${esc(t('hCsv'))}</b></span></button>` +
+    `<button class="li" data-act="hist-html"><span class="ico">${ic('down')}</span><span class="tx"><b>${esc(t('hHtml'))}</b><small>${esc(t('hHtmlS'))}</small></span></button><button class="li" data-act="hist-clear"><span class="ico">${ic('trash')}</span><span class="tx"><b>${esc(t('hClear'))}</b></span></button></div>`;
+  return h;
+}
+function subHistory(){
+  const last = H.log.length ? H.log[H.log.length - 1].ts : 0;
+  const h = `<div class="sum-tiles"><div class="tile"><b>${H.log.length}</b><span>${esc(t('hTotal'))}</span></div><div class="tile"><b>${H.versions.length}</b><span>${esc(t('hVer'))}</span></div><div class="tile"><b style="font-size:.95rem;line-height:1.3">${last ? esc(fmtStamp(last)) : '—'}</b><span>${esc(t('hLast'))}</span></div></div>` +
+    `<div class="ctl"><div class="segc"><button class="${V.hmode === 'log' ? 'on' : ''}" data-act="hmode" data-m="log">${esc(t('hLog'))}</button><button class="${V.hmode === 'ver' ? 'on' : ''}" data-act="hmode" data-m="ver">${esc(t('hVer'))}</button></div></div>`;
+  return h + (V.hmode === 'ver' ? histVersions() : histLog());
+}
+
+/* ---- exports ---- */
+function reportRows(){
+  return filteredLog().map(e => {
+    const x = entryText(e), d = new Date(e.ts);
+    return { ts:e.ts, date:dkey(e.ts), time:pad(d.getHours()) + ':' + pad(d.getMinutes()), type:e.ty === 'slot' ? 'period' : e.ty, cls:e.cn || '', period:e.ty === 'slot' ? (e.pn ? ordFull(e.pn) : '') : '', days:e.ty === 'slot' ? dayText(e.days) : '', before:e.ty === 'slot' ? stText(e.from) : '', after:e.ty === 'slot' ? stText(e.to) : '', note:e.ty === 'slot' ? '' : x.title + (x.detail ? ' (' + x.detail + ')' : ''), by:e.by || '', title:x.title, detail:x.detail };
+  });
+}
+function reportText(){
+  const rows = reportRows(), out = [t('hReportTitle'), D.school, t('hGenerated') + ': ' + fmtDate(Date.now()) + ' ' + fmtClock(Date.now()), ''];
+  let cur = '';
+  rows.forEach(r => { if (r.date !== cur) { cur = r.date; out.push('', fmtDate(r.ts)); } out.push('  ' + fmtClock(r.ts) + '  ' + r.title + (r.detail ? ' — ' + r.detail : '') + (r.by ? ' [' + r.by + ']' : '')); });
+  return out.join('\n');
+}
+function reportCsv(){
+  const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+  const head = ['Date', 'Time', 'Type', 'Class', 'Period', 'Days', 'Before', 'After', 'Note', 'Changed by'];
+  return '﻿' + [head, ...reportRows().map(r => [r.date, r.time, r.type, r.cls, r.period, r.days, r.before, r.after, r.note, r.by])].map(r => r.map(q).join(',')).join('\r\n');
+}
+function reportHtml(){
+  const rows = reportRows(); let body = '', cur = '';
+  rows.forEach(r => {
+    if (r.date !== cur) { if (cur) body += '</table>'; cur = r.date; body += `<h2>${esc(fmtDate(r.ts))}</h2><table>`; }
+    body += `<tr><td class="t">${esc(fmtClock(r.ts))}</td><td><b>${esc(r.title)}</b>${r.detail ? `<br><small>${esc(r.detail)}</small>` : ''}</td><td class="t">${esc(r.by)}</td></tr>`;
+  });
+  if (cur) body += '</table>';
+  const css = 'body{font:14px/1.5 system-ui,"Noto Sans Devanagari",Mukta,sans-serif;margin:24px auto;max-width:820px;padding:0 16px;color:#161a33}h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 6px;color:#3b4ba8;border-bottom:2px solid #dde0f0;padding-bottom:4px}table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #e6e8f2;vertical-align:top}td.t{white-space:nowrap;color:#5e6486;width:1%}small{color:#5e6486}p.m{color:#5e6486;margin:0 0 6px}@media print{body{margin:0}h2{break-after:avoid}tr{break-inside:avoid}}';
+  return `<!doctype html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t('hReportTitle'))}</title><style>${css}</style></head><body><h1>${esc(t('hReportTitle'))}</h1><p class="m">${esc(D.school)}</p><p class="m">${esc(t('hGenerated'))}: ${esc(fmtDate(Date.now()) + ' ' + fmtClock(Date.now()))} · ${esc(t('hCount', rows.length))}</p>${body || '<p>—</p>'}</body></html>`;
+}
+
+/* ---- actions ---- */
+const HIST_A = {
+  'open-hist': el => { V.hc = el.dataset.c || ''; V.ht2 = el.dataset.t || ''; V.hmode = 'log'; V.hr = 'all'; V.hty = 'all'; go('more', 'history'); },
+  hmode: el => { V.hmode = el.dataset.m; render(); },
+  hr: el => { V.hr = el.dataset.v; render(); },
+  hty: el => { V.hty = el.dataset.v; render(); },
+  'hist-copy': () => copyText(reportText()),
+  'hist-csv': () => saveFile('timetable-history-' + dkey(Date.now()) + '.csv', reportCsv()),
+  'hist-html': () => saveFile('timetable-history-' + dkey(Date.now()) + '.html', reportHtml()),
+  'ver-save': () => { EF = { ver:1 }; showSheet(sheetHead(esc(t('vSave'))) + `<form data-form="version"><div class="sheet-b"><div class="field"><label>${esc(t('vName'))}</label><input type="text" name="vname" autocomplete="off" maxlength="60"><div class="hint">${esc(t('vNameH'))}</div></div></div><div class="sheet-f"><button type="button" class="btn" data-act="sheet-close">${esc(t('cancel'))}</button><button type="submit" class="btn pri">${esc(t('save'))}</button></div></form>`); },
+  'ver-view': el => {
+    const v = H.versions.find(x => x.id === el.dataset.id); if (!v) return;
+    let d; try { d = sanitize(JSON.parse(v.data)); } catch (e) { return; }
+    const ents = diffAll(d, D);
+    showSheet(sheetHead(esc(t('vDiffTitle')), esc(versionLabel(v))) + `<div class="sheet-b">${ents.length ? '<div class="list">' + ents.slice(0, 200).map(e => { const x = entryText(e); return `<div class="li hi"><span class="ico">${ic(x.ico)}</span><span class="tx"><b style="white-space:normal">${esc(x.title)}</b>${x.detail ? `<small class="wr">${esc(x.detail)}</small>` : ''}</span></div>`; }).join('') + '</div>' : `<div class="empty-state">${esc(t('vNoDiff'))}</div>`}</div><div class="sheet-f"><button class="btn" data-act="sheet-close">${esc(t('close'))}</button></div>`);
+  },
+  'ver-restore': el => {
+    const v = H.versions.find(x => x.id === el.dataset.id); if (!v) return;
+    confirmSheet(t('vRestore'), t('vRestoreAsk'), t('yes'), () => {
+      let d; try { d = sanitize(JSON.parse(v.data)); } catch (e) { return toast(t('importBad'), { err:1 }); }
+      const it = snapUndo(), before = JSON.parse(it.s); D = d;
+      it.b = recordChange(before, D, { ty:'bulk', op:'restore', nm:versionLabel(v) }); closeSheet(); afterChange(); toast(t('saved'), { undo:1 });
+    });
+  },
+  'ver-del': el => { const v = H.versions.find(x => x.id === el.dataset.id); if (!v) return; confirmSheet(t('delConfirmT', versionLabel(v)), t('vDelAsk'), t('del'), () => { H.versions = H.versions.filter(x => x.id !== v.id); persistHist(); closeSheet(); render(); toast(t('deleted')); }); },
+  'hist-clear': () => confirmSheet(t('hClear'), t('hClearAsk'), t('yes'), () => { H.log = []; persistHist(); closeSheet(); render(); toast(t('deleted')); })
+};
+const HIST_CHG = {
+  hc: el => { V.hc = el.value; render(); },
+  ht2: el => { V.ht2 = el.value; render(); }
+};
+
+/* ================= print-ready reports (HTML files, like the Excel's ClassWise / TeacherWise / master sheets) ================= */
+const DOC_CSS = 'body{font:13px/1.4 system-ui,"Noto Sans Devanagari",Mukta,sans-serif;margin:0;padding:16px;color:#161a33}h1{font-size:18px;margin:0}h2{font-size:15px;margin:10px 0 6px;color:#2f3b8f}p.m{margin:2px 0 6px;color:#5e6486}' +
+  'table.g{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}table.g th,table.g td{border:1px solid #b9bedb;padding:5px 3px;text-align:center;font-size:12px;overflow-wrap:anywhere}table.g thead th{background:#eceffa}table.g tbody th{background:#f5f6fc;font-weight:600}' +
+  'table.g tr.b td{background:#f0f1f7;color:#5e6486;font-size:11px;padding:3px}table.g td.e{background:#fafafc;color:#8a8fad}small{font-weight:400;color:#5e6486}.pg{break-after:page;page-break-after:always;padding-bottom:8px}.pg:last-child{break-after:auto;page-break-after:auto}@page{size:A4 landscape;margin:10mm}@media print{body{padding:0}}';
+function docWrap(title, body){ return `<!doctype html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${DOC_CSS}</style></head><body>${body}</body></html>`; }
+const docHead = sub => `<h1>${esc(D.school)}</h1><p class="m">${esc(sub)} · ${esc(schedName(activeSched()))}</p>`;
+const hueBg = e => `background:hsl(${M.s[e.s] ? M.s[e.s].hue : 220} 85% 91%)`;
+
+function printGrid(kind, id){
+  const days = D.days;
+  let h = `<table class="g"><thead><tr><th style="width:17%"></th>${days.map(d => `<th>${esc(dayL(d))}</th>`).join('')}</tr></thead><tbody>`;
+  for (const p of D.periods) {
+    const [s, e] = ptime(p);
+    if (p.kind !== 'period') { h += `<tr class="b"><td colspan="${days.length + 1}">${esc(plabel(p))} · ${esc(fmtT(s))} – ${esc(fmtT(e))}</td></tr>`; continue; }
+    h += `<tr><th>${esc(plabel(p))}<br><small>${esc(fmtT(s))} – ${esc(fmtT(e))}</small></th>`;
+    const get = kind === 'class' ? d => { const x = cellE(id, p.id, d); return x ? [x] : []; } : d => tE(id, p.id, d);
+    for (const sg of segs(get, days)) {
+      if (!sg.ents.length) { h += `<td colspan="${sg.span}" class="e">${kind === 'teacher' ? esc(t('free')) : ''}</td>`; continue; }
+      const [l1, l2] = cellLines(sg.ents[0], kind, true, 'both');
+      h += `<td colspan="${sg.span}" style="${hueBg(sg.ents[0])}"><b>${esc(l1)}</b>${l2 ? '<br>' + esc(l2) : ''}</td>`;
+    }
+    h += '</tr>';
+  }
+  return h + '</tbody></table>';
+}
+function docClassWise(){
+  return docWrap(t('rClass'), D.classes.map(c => `<div class="pg">${docHead(t('rClass'))}<h2>${esc(c.name)}</h2>${printGrid('class', c.id)}</div>`).join('') || '<p>—</p>');
+}
+function docTeacherWise(){
+  return docWrap(t('rTeacher'), D.teachers.filter(x => !x.free).map(x => {
+    const post = M.o[x.post], sj = M.s[x.subject], n = loadOf(x.id);
+    return `<div class="pg">${docHead(t('rTeacher'))}<h2>${esc(x.name)}</h2><p class="m">${esc([post ? post.name : '', sj ? sj.name : '', x.classTeacher ? t('ctOf') + ': ' + x.classTeacher : ''].filter(Boolean).join(' · '))} · ${esc(t('allotted'))}: ${n}${post && post.expected != null ? ' / ' + post.expected : ''}</p>${printGrid('teacher', x.id)}</div>`;
+  }).join('') || '<p>—</p>');
+}
+function docMaster(){
+  const ps = periodsOnly();
+  return docWrap(t('rMaster'), D.days.map(day => {
+    let h = `<table class="g"><thead><tr><th style="width:11%"></th>${ps.map(p => { const [s, e] = ptime(p); return `<th>${esc(pshort(p))}<br><small>${esc(fmtT(s, 1))}–${esc(fmtT(e, 1))}</small></th>`; }).join('')}</tr></thead><tbody>`;
+    D.classes.forEach(c => {
+      h += `<tr><th>${esc(c.name)}</th>` + ps.map(p => { const e = cellE(c.id, p.id, day); if (!e) return '<td class="e"></td>'; const [l1, l2] = cellLines(e, 'class', false, 'both'); return `<td style="${hueBg(e)}"><b>${esc(l1)}</b>${l2 ? '<br>' + esc(l2) : ''}</td>`; }).join('') + '</tr>';
+    });
+    return `<div class="pg">${docHead(t('rMaster'))}<h2>${esc(dayL(day))}</h2>${h}</tbody></table></div>`;
+  }).join('') || '<p>—</p>');
+}
+function loadCsv(){
+  const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+  const rows = [['Teacher', 'Post', 'Main subject', 'Expected', 'Allotted', 'Remaining', 'Free periods (week)', 'Class teacher of', 'Duties']];
+  D.teachers.forEach(x => {
+    const n = loadOf(x.id), post = M.o[x.post], exp = post && post.expected != null ? post.expected : '';
+    let fr = 0; periodsOnly().forEach(p => D.days.forEach(d => { if (!tE(x.id, p.id, d).length) fr++; }));
+    rows.push([x.name, post ? post.name : '', M.s[x.subject] ? M.s[x.subject].name : '', exp, n, exp === '' ? '' : exp - n, fr, x.classTeacher, x.duties.map(u => M.u[u] ? M.u[u].name : '').join(' / ')]);
+  });
+  return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n');
+}
+function subReports(){
+  const item = (ico, act, k, ks) => `<button class="li" data-act="${act}"><span class="ico">${ic(ico)}</span><span class="tx"><b>${esc(t(k))}</b><small>${esc(t(ks))}</small></span><span class="go">${ic('down')}</span></button>`;
+  return `<div class="banner">${esc(t('rHint'))}</div><div class="list">` +
+    item('book', 'rep-class', 'rClass', 'rClassS') + item('users', 'rep-teacher', 'rTeacher', 'rTeacherS') + item('grid', 'rep-master', 'rMaster', 'rMasterS') + item('bars', 'rep-load', 'rLoadCsv', 'rLoadCsvS') + '</div>' +
+    `<div class="sec">${esc(t('mHistory'))}</div><div class="list"><button class="li" data-act="more-go" data-s="history"><span class="ico">${ic('hist')}</span><span class="tx"><b>${esc(t('mHistory'))}</b><small>${esc(t('mHistoryS', H.log.length))}</small></span><span class="go">${ic('right')}</span></button></div>`;
+}
+const REP_A = {
+  'rep-class': () => saveFile('timetable-classwise-' + dkey(Date.now()) + '.html', docClassWise()),
+  'rep-teacher': () => saveFile('timetable-teacherwise-' + dkey(Date.now()) + '.html', docTeacherWise()),
+  'rep-master': () => saveFile('timetable-master-' + dkey(Date.now()) + '.html', docMaster()),
+  'rep-load': () => saveFile('teacher-load-' + dkey(Date.now()) + '.csv', loadCsv())
+};
+
+/* ================= routing ================= */
+const TABS = ['today','class','teacher','master','more'];
+const SUBS = ['free','check','load','teachers','classes','subjects','posts','duties','periods','school','look','data','help','history','reports'];
+const TITLE = { free:'mFree', check:'mCheck', load:'mLoad', teachers:'mTeachers', classes:'mClasses', subjects:'mSubjects', posts:'mPosts', duties:'mDuties', periods:'mPeriods', school:'mSchool', look:'mLook', data:'mData', help:'mHelp', history:'mHistory', reports:'mReports' };
+const TAB_ICON = { today:'clock', class:'book', teacher:'users', master:'grid', more:'dots' };
+const TAB_LABEL = { today:'nToday', class:'nClass', teacher:'nTeacher', master:'nMaster', more:'nMore' };
+let route = { tab:'today', sub:null };
+const V = { hmode:'log', hr:'all', hty:'all', hc:'', ht2:'', day:null, cday:null, mday:null, fday:null, fmode:'matrix', abs:'', picks:{}, scrolled:false, canBack:false };
+function setHash(h, push){ try { if (push) location.hash = h; else location.replace('#' + h); } catch (e) {} }
+function go(tab, sub){
+  route = { tab, sub: sub || null }; V.scrolled = false;
+  if (sub) V.canBack = true;
+  setHash('v-' + tab + (sub ? '-' + sub : ''), !!sub);
+  render(); window.scrollTo(0, 0);
+}
+function routeFromHash(){
+  const m = /^v-([a-z]+)(?:-([a-z]+))?$/.exec((location.hash || '').slice(1));
+  if (!m || !TABS.includes(m[1]) || (m[2] && !SUBS.includes(m[2]))) return null;
+  return { tab:m[1], sub:m[2] || null };
+}
+window.addEventListener('hashchange', () => {
+  const r = routeFromHash();
+  if (r && (r.tab !== route.tab || r.sub !== route.sub)) { route = r; V.scrolled = false; closeSheet(); render(); window.scrollTo(0, 0); }
+});
+
+/* ================= shared pieces ================= */
+function dayChips(sel, act){
+  const td = todayNum();
+  return `<div class="chips" role="group">${D.days.map(d => `<button class="chip${d === sel ? ' on' : ''}${d === td ? ' tdy' : ''}" data-act="${act}" data-d="${d}" aria-pressed="${d === sel}">${esc(dayS(d))}</button>`).join('')}</div>`;
+}
+function emptyBlock(msg, btn, kind){
+  return `<div class="empty-state"><b>${esc(t(msg))}</b><button class="btn pri" data-act="ent-new" data-kind="${kind}">${ic('plus')} ${esc(t(btn))}</button></div>`;
+}
+function cellLines(e, kind, wide, mode){
+  mode = mode || P.cell;
+  const sj = M.s[e.s]; const a = sj ? (wide ? sj.name : subjLabel(sj)) : '';
+  const tn = e.t ? (wide ? tName(e.t) : SH[e.t]) : ''; const cn = M.c[e.c] ? M.c[e.c].name : '';
+  if (kind === 'class') {
+    if (mode === 'subj') return [a || tn, ''];
+    if (mode === 'teach') return [tn || a, tn ? a : ''];
+    return [a || tn, a ? tn : ''];
+  }
+  if (mode === 'subj') return [a || cn, ''];
+  if (mode === 'teach') return [cn, a];
+  return [a || cn, a ? cn : ''];
+}
+function segBtn(ents, kind, p, day, span, wide){
+  const e = ents[0], sj = M.s[e.s], hue = sj ? sj.hue : 220, bad = ents.length > 1 || IDX.bad.has(e.id);
+  const [l1, l2] = cellLines(e, kind, wide);
+  return `<button class="seg tint${bad ? ' bad' : ''}" style="--h:${hue};${span > 1 ? 'grid-column:span ' + span : ''}" data-act="cell" data-c="${e.c}" data-p="${p.id}" data-e="${e.id}" data-d="${day}">${bad ? ic('warn', 'wn') : ''}<span class="a">${esc(l1)}</span>${l2 ? `<span class="b">${esc(l2)}</span>` : ''}</button>`;
+}
+function segs(getEnts, days){
+  const out = []; let i = 0;
+  while (i < days.length) {
+    const ents = getEnts(days[i]), k = ents.map(e => e.id).join(',');
+    let j = i + 1; while (j < days.length && getEnts(days[j]).map(e => e.id).join(',') === k) j++;
+    out.push({ day:days[i], span:j - i, ents }); i = j;
+  }
+  return out;
+}
+function weekGrid(kind, id){
+  const days = D.days, td = todayNum();
+  let h = `<div class="wk" style="--n:${days.length}"><div></div>${days.map(d => `<div class="wk-h${d === td ? ' tdy' : ''}">${esc(dayS(d))}</div>`).join('')}`;
+  for (const p of D.periods) {
+    const [s, e] = ptime(p);
+    if (p.kind !== 'period') { h += `<div class="wk-band">${esc(plabel(p))} · ${esc(fmtT(s, 1))}–${esc(fmtT(e, 1))}</div>`; continue; }
+    h += `<div class="wk-p"><b>${pshort(p)}</b><small>${esc(fmtT(s, 1))}</small></div>`;
+    const get = kind === 'class' ? d => { const x = cellE(id, p.id, d); return x ? [x] : []; } : d => tE(id, p.id, d);
+    for (const sg of segs(get, days)) {
+      if (sg.ents.length) h += segBtn(sg.ents, kind, p, sg.day, sg.span, sg.span >= 3);
+      else if (kind === 'class') h += `<button class="seg empty" style="grid-column:span ${sg.span}" data-act="cell" data-c="${id}" data-p="${p.id}" data-d="${sg.day}" aria-label="${esc(t('assign'))}">${ic('plus')}</button>`;
+      else h += `<div class="seg free" style="grid-column:span ${sg.span}">${esc(t('free'))}</div>`;
+    }
+  }
+  return h + '</div>';
+}
+function rowsFor(kind, id, day){
+  const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes(), isToday = day === todayNum(), out = [];
+  for (const p of D.periods) {
+    const [s, e] = ptime(p), sm = s ? toMin(s) : 0, em = e ? toMin(e) : 0;
+    let state = ''; if (isToday) state = nowMin >= em ? 'past' : nowMin >= sm ? 'now' : 'future';
+    const ents = p.kind !== 'period' ? [] : kind === 'teacher' ? tE(id, p.id, day) : (cellE(id, p.id, day) ? [cellE(id, p.id, day)] : []);
+    out.push({ p, s, e, sm, em, state, ents });
+  }
+  if (isToday) { const nx = out.find(r => r.state === 'future' && r.p.kind === 'period' && r.ents.length); if (nx) nx.next = true; }
+  return out;
+}
+function rowHTML(r, kind, id, day){
+  const tm = `<div class="tm"><b>${esc(fmtT(r.s, 1))}</b>${esc(fmtT(r.e, 1))}</div>`;
+  const st = r.state ? ' ' + r.state : '';
+  if (r.p.kind !== 'period') return `<div class="row brk${st}">${tm}<div class="bd">${esc(plabel(r.p))}</div></div>`;
+  if (!r.ents.length) {
+    if (kind === 'teacher') return `<div class="row free${st}">${tm}<div class="bd"><div class="l1"><span class="t">${esc(plabel(r.p))}</span><span>${esc(t('free'))}</span></div></div></div>`;
+    return `<button class="row emp${st}" data-act="cell" data-c="${id}" data-p="${r.p.id}" data-d="${day}">${tm}<div class="bd"><div class="l1"><span class="t">${esc(plabel(r.p))}</span>${ic('plus')}</div><div class="l2">${esc(t('assign'))}</div></div></button>`;
+  }
+  const e = r.ents[0], sj = M.s[e.s], bad = r.ents.length > 1 || IDX.bad.has(e.id);
+  const tag = r.state === 'now' ? `<span class="tag">${esc(t('now'))}</span>` : r.next ? `<span class="tag soft">${esc(t('next'))}</span>` : '';
+  const sub = kind === 'teacher' ? (M.c[e.c] ? M.c[e.c].name : '') : (e.t ? tName(e.t) : '');
+  const prog = r.state === 'now' && r.em > r.sm ? `<i class="prog" style="width:${Math.max(0, Math.min(100, ((new Date().getHours() * 60 + new Date().getMinutes()) - r.sm) / (r.em - r.sm) * 100))}%"></i>` : '';
+  return `<button class="row${st}" data-act="cell" data-c="${e.c}" data-p="${r.p.id}" data-e="${e.id}" data-d="${day}">${tm}<div class="bd tint${bad ? ' bad' : ''}" style="--h:${sj ? sj.hue : 220}"><div class="l1"><span class="t">${esc(sj ? sj.name : sub)}</span>${tag}</div><div class="l2">${esc(plabel(r.p))} · ${esc(sub)}${r.ents.length > 1 ? ' +' + (r.ents.length - 1) : ''}</div>${prog}</div></button>`;
+}
+
+/* ================= tab views ================= */
+function defaultTeacher(){ let best = '', bn = -1; D.teachers.forEach(x => { const n = loadOf(x.id); if (!x.free && n > bn) { bn = n; best = x.id; } }); return best || (D.teachers[0] ? D.teachers[0].id : ''); }
+function pickDay(key){ const td = todayNum(); return V[key] && D.days.includes(V[key]) ? V[key] : (D.days.includes(td) ? td : D.days[0]); }
+
+function viewToday(){
+  const td = todayNum(), day = pickDay('day'), mode = P.todayMode;
+  let who = '', kind = 'teacher', h = '<div class="ctl">';
+  h += `<div class="segc"><button class="${mode === 'me' ? 'on' : ''}" data-act="today-mode" data-m="me">${esc(t('me'))}</button><button class="${mode === 'class' ? 'on' : ''}" data-act="today-mode" data-m="class">${esc(t('byClass'))}</button></div>`;
+  if (mode === 'me') {
+    who = M.t[P.me] ? P.me : defaultTeacher();
+    h += `<select class="pick" data-chg="today-t" aria-label="${esc(t('teacher'))}">${D.teachers.map(x => `<option value="${x.id}"${x.id === who ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  } else {
+    kind = 'class'; who = M.c[P.todayClass] ? P.todayClass : (D.classes[0] ? D.classes[0].id : '');
+    h += `<select class="pick" data-chg="today-c" aria-label="${esc(t('byClass'))}">${D.classes.map(x => `<option value="${x.id}"${x.id === who ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  }
+  h += dayChips(day, 'today-day') + '</div>';
+  if (!who) return h + emptyBlock(mode === 'me' ? 'noTeachers' : 'noClasses', mode === 'me' ? 'addFirstTeacher' : 'addFirstClass', mode === 'me' ? 'teacher' : 'class');
+  if (mode === 'me' && !M.t[P.me]) h += `<div class="banner">${esc(t('sampleNote'))}</div>`;
+  const rows = rowsFor(kind, who, day);
+  if (!D.days.includes(td) && day !== td) h += `<div class="banner warn">${esc(t('noSchool'))}</div>`;
+  if (day === td) {
+    const all = D.periods.map(p => ptime(p)).filter(x => x[0]); const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+    if (all.length) {
+      const first = all.reduce((a, b) => toMin(a[0]) < toMin(b[0]) ? a : b), last = all.reduce((a, b) => toMin(a[1]) > toMin(b[1]) ? a : b);
+      if (nm < toMin(first[0])) h += `<div class="banner">${esc(t('beforeSchool', fmtT(first[0])))}</div>`;
+      else if (nm >= toMin(last[1])) h += `<div class="banner">${esc(t('afterSchool'))}</div>`;
+    }
+  }
+  if (kind === 'teacher') { const ps = rows.filter(r => r.p.kind === 'period'); h += `<div class="stat"><span>${esc(dayL(day))}</span><span>·</span><span>${esc(t('stat', ps.filter(r => r.ents.length).length, ps.filter(r => !r.ents.length).length))}</span></div>`; }
+  else h += `<div class="stat"><span>${esc(dayL(day))}</span></div>`;
+  return h + `<div class="rows">${rows.map(r => rowHTML(r, kind, who, day)).join('')}</div>`;
+}
+
+function viewClass(){
+  if (!D.classes.length) return emptyBlock('noClasses', 'addFirstClass', 'class');
+  const c = M.c[P.selC] ? P.selC : D.classes[0].id;
+  let h = `<div class="ctl"><div class="chips">${D.classes.map(x => `<button class="chip${x.id === c ? ' on' : ''}" data-act="sel-class" data-id="${x.id}" aria-pressed="${x.id === c}">${esc(x.name)}</button>`).join('')}<button class="chip add" data-act="ent-new" data-kind="class" aria-label="${esc(t('addClass'))}">${ic('plus')}</button></div>`;
+  h += `<div style="display:flex;gap:8px;align-items:center"><div class="segc" style="flex:1"><button class="${P.classMode === 'week' ? 'on' : ''}" data-act="class-mode" data-m="week">${esc(t('week'))}</button><button class="${P.classMode === 'day' ? 'on' : ''}" data-act="class-mode" data-m="day">${esc(t('dayMode'))}</button></div><button class="icon-btn" data-act="open-hist" data-c="${c}" aria-label="${esc(t('mHistory'))}">${ic('hist')}</button></div>`;
+  if (P.classMode === 'day') { const day = pickDay('cday'); h += dayChips(day, 'class-day') + '</div><div class="rows">' + rowsFor('class', c, day).map(r => rowHTML(r, 'class', c, day)).join('') + '</div>'; return h; }
+  return h + `</div><div class="card">${weekGrid('class', c)}</div><p class="stat">${esc(t('hintTap'))}</p>`;
+}
+
+function viewTeacher(){
+  if (!D.teachers.length) return emptyBlock('noTeachers', 'addFirstTeacher', 'teacher');
+  const id = M.t[P.selT] ? P.selT : D.teachers[0].id, x = M.t[id];
+  let h = `<div class="ctl"><select class="pick" data-chg="sel-teacher" aria-label="${esc(t('teacher'))}">${D.teachers.map(z => `<option value="${z.id}"${z.id === id ? ' selected' : ''}>${esc(z.name)}</option>`).join('')}</select></div>`;
+  const n = loadOf(id), post = M.o[x.post], exp = post && post.expected != null ? post.expected : null;
+  const sjn = M.s[x.subject] ? M.s[x.subject].name : '';
+  let freeN = 0; periodsOnly().forEach(p => D.days.forEach(d => { if (!tE(id, p.id, d).length) freeN++; }));
+  const tags = (x.classTeacher ? `<span class="tag soft">${esc(t('ctOf'))}: ${esc(x.classTeacher)}</span>` : '') + x.duties.map(u => M.u[u] ? `<span class="tag soft">${esc(M.u[u].name)}</span>` : '').join('');
+  const cls = exp == null ? '' : n === exp ? 'ok' : n > exp ? 'over' : 'low';
+  h += `<div class="card tinfo"><div class="hdr-line" style="margin:0"><div class="nm">${esc(x.name)}</div><span style="display:flex;gap:2px"><button class="icon-btn sm" data-act="open-hist" data-t="${id}" aria-label="${esc(t('mHistory'))}">${ic('hist')}</button><button class="icon-btn sm" data-act="ent-edit" data-kind="teacher" data-id="${id}" aria-label="${esc(t('edit'))}">${ic('edit')}</button></span></div>` +
+    `<div class="mt2">${esc([post ? post.name : '', sjn].filter(Boolean).join(' · '))}</div>${tags ? `<div class="tags">${tags}</div>` : ''}` +
+    `<div class="meter"><div style="display:flex;justify-content:space-between"><span>${esc(t('allotted'))}: <b style="color:var(--fg)">${n}</b>${exp != null ? ' / ' + exp : ''} ${esc(t('perWeek'))}</span><span>${esc(t('freePeriods'))}: <b style="color:var(--fg)">${freeN}</b></span></div>${exp != null ? `<div class="bar ${cls}"><i style="width:${Math.min(100, Math.round(n / (exp || 1) * 100))}%"></i></div>` : ''}</div></div>`;
+  return h + `<div class="card">${weekGrid('teacher', id)}</div>`;
+}
+
+function viewMaster(){
+  if (!D.classes.length) return emptyBlock('noClasses', 'addFirstClass', 'class');
+  const day = pickDay('mday'), ps = periodsOnly();
+  const after = {}; let saw = false, had = false;
+  D.periods.forEach(p => { if (p.kind !== 'period') { if (had) saw = true; } else { after[p.id] = saw && had; saw = false; had = true; } });
+  let h = `<div class="ctl">${dayChips(day, 'master-day')}</div><div class="xscroll"><table class="mt"><thead><tr><th class="rh"></th>` +
+    ps.map(p => { const [s, e] = ptime(p); return `<th class="${after[p.id] ? 'ab' : ''}">${esc(pshort(p))}<small>${esc(fmtT(s, 1))}–${esc(fmtT(e, 1))}</small></th>`; }).join('') + '</tr></thead><tbody>';
+  D.classes.forEach(c => {
+    h += `<tr><th class="rh">${esc(c.name)}</th>`;
+    ps.forEach(p => {
+      const e = cellE(c.id, p.id, day);
+      h += `<td class="${after[p.id] ? 'ab' : ''}">` + (e ? segBtn([e], 'class', p, day, 1, false) : `<button class="seg empty" data-act="cell" data-c="${c.id}" data-p="${p.id}" data-d="${day}" aria-label="${esc(t('assign'))}">${ic('plus')}</button>`) + '</td>';
+    });
+    h += '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+
+function menuItem(icon, title, sub, sub2, badge){
+  return `<button class="li" data-act="more-go" data-s="${sub2}"><span class="ico">${ic(icon)}</span><span class="tx"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${badge ? `<span class="pill bad">${badge}</span>` : ''}<span class="go">${ic('right')}</span></button>`;
+}
+function viewMore(){
+  const issues = IDX.tconf.length + IDX.covl.length;
+  let h = `<div class="sec">${esc(t('tools'))}</div><div class="list">` +
+    menuItem('coffee', t('mFree'), t('mFreeS'), 'free') + menuItem('warn', t('mCheck'), t('mCheckS'), 'check', issues || '') + menuItem('bars', t('mLoad'), t('mLoadS'), 'load') + menuItem('file', t('mReports'), t('mReportsS'), 'reports') + menuItem('hist', t('mHistory'), t('mHistoryS', H.log.length), 'history') + '</div>';
+  h += `<div class="sec">${esc(t('setup'))}</div><div class="list">` +
+    menuItem('users', t('mTeachers'), t('nT', D.teachers.length), 'teachers') + menuItem('book', t('mClasses'), t('nC', D.classes.length), 'classes') + menuItem('tag', t('mSubjects'), t('nS', D.subjects.length), 'subjects') +
+    menuItem('layers', t('mPeriods'), t('nPd', periodsOnly().length), 'periods') + menuItem('home', t('mSchool'), D.school || '', 'school') + menuItem('brief', t('mPosts'), t('nP', D.posts.length), 'posts') + menuItem('star', t('mDuties'), t('nD', D.duties.length), 'duties') + '</div>';
+  h += `<div class="sec">${esc(t('mLook'))}</div><div class="list">` + menuItem('sliders', t('mLook'), '', 'look') + menuItem('save', t('mData'), '', 'data') + menuItem('help', t('mHelp'), '', 'help') + '</div>';
+  return h;
+}
+const TAB = { today:viewToday, class:viewClass, teacher:viewTeacher, master:viewMaster, more:viewMore };
+
+/* ================= sub screens ================= */
+function listScreen(kind, items, rowFn, movable){
+  const cfg = KINDS[kind];
+  let h = `<div class="hdr-line"><span class="pill">${items.length}</span><button class="btn sm pri" data-act="ent-new" data-kind="${kind}">${ic('plus')} ${esc(t('add'))}</button></div>`;
+  if (!items.length) return h + `<div class="empty-state">—</div>`;
+  h += '<div class="list">';
+  items.forEach((x, i) => {
+    const [lead, title, sub] = rowFn(x);
+    h += `<div class="li"><button class="li-main" data-act="ent-edit" data-kind="${kind}" data-id="${x.id}">${lead}<span class="tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>` +
+      (movable ? `<span class="mv"><button class="icon-btn sm" data-act="ent-move" data-l="${cfg.list}" data-id="${x.id}" data-dir="-1" aria-label="${esc(t('moveUp'))}"${i === 0 ? ' disabled' : ''}>${ic('arrup')}</button><button class="icon-btn sm" data-act="ent-move" data-l="${cfg.list}" data-id="${x.id}" data-dir="1" aria-label="${esc(t('moveDown'))}"${i === items.length - 1 ? ' disabled' : ''}>${ic('arrdn')}</button></span>` : '') + '</div>';
+  });
+  return h + '</div>';
+}
+const SUB = {
+  teachers: () => listScreen('teacher', D.teachers, x => [`<span class="ico">${ic('user')}</span>`, x.name, [M.o[x.post] ? M.o[x.post].name : '', M.s[x.subject] ? M.s[x.subject].name : '', x.classTeacher ? t('ctOf') + ' ' + x.classTeacher : ''].filter(Boolean).join(' · ')]),
+  classes: () => listScreen('class', D.classes, x => [`<span class="ico">${ic('book')}</span>`, x.name, t('usedIn', D.slots.filter(e => e.c === x.id).length)], true),
+  subjects: () => listScreen('subject', D.subjects, x => { const n = D.slots.filter(e => e.s === x.id).length; return [`<span class="dot" style="--h:${x.hue}"></span>`, x.name + (x.short ? ' · ' + x.short : ''), n ? t('usedIn', n) : t('unused')]; }),
+  posts: () => listScreen('post', D.posts, x => [`<span class="ico">${ic('brief')}</span>`, x.name, x.expected != null ? x.expected + ' ' + t('perWeek') : '']),
+  duties: () => listScreen('duty', D.duties, x => [`<span class="ico">${ic('star')}</span>`, x.name, t('nT', D.teachers.filter(z => z.duties.includes(x.id)).length)]),
+  periods: () => listScreen('period', D.periods, x => { const [s, e] = ptime(x); return [`<span class="ico">${x.kind === 'period' ? esc(pshort(x)) : ic(x.kind === 'assembly' ? 'users' : 'coffee')}</span>`, plabel(x), fmtT(s) + ' – ' + fmtT(e) + ' · ' + schedName(activeSched())]; }, true),
+  history: subHistory, reports: subReports, free: subFree, check: subCheck, load: subLoad, school: subSchool, look: subLook, data: subData, help: subHelp
+};
+
+function dayLoad(tid, day){ return periodsOnly().filter(p => tE(tid, p.id, day).length).length; }
+function subFree(){
+  const day = pickDay('fday');
+  let h = `<div class="ctl">${dayChips(day, 'free-day')}<div class="segc"><button class="${V.fmode === 'matrix' ? 'on' : ''}" data-act="fmode" data-m="matrix">${esc(t('freeMatrix'))}</button><button class="${V.fmode === 'arr' ? 'on' : ''}" data-act="fmode" data-m="arr">${esc(t('arrange'))}</button></div></div>`;
+  const ps = periodsOnly();
+  if (V.fmode === 'matrix') {
+    const rows = D.teachers.filter(x => !x.free);
+    if (!rows.length) return h + `<div class="empty-state">${esc(t('noTeachers'))}</div>`;
+    h += `<div class="xscroll"><table class="fm"><thead><tr><th class="rh"></th>${ps.map(p => `<th>${esc(pshort(p))}</th>`).join('')}<th>${esc(t('freeCount'))}</th></tr></thead><tbody>`;
+    rows.forEach(x => {
+      let fr = 0; h += `<tr><th class="rh">${esc(SH[x.id])}</th>`;
+      ps.forEach(p => {
+        const es = tE(x.id, p.id, day);
+        if (!es.length) { fr++; h += `<td><span class="fr">${esc(t('free'))}</span></td>`; }
+        else if (es.length > 1) h += `<td><span class="cf">!</span></td>`;
+        else h += `<td><span class="bz tint" style="--h:${M.s[es[0].s] ? M.s[es[0].s].hue : 220};box-shadow:none">${esc(M.c[es[0].c] ? M.c[es[0].c].name : '')}</span></td>`;
+      });
+      h += `<td><b>${fr}</b></td></tr>`;
+    });
+    return h + '</tbody></table></div>';
+  }
+  const abs = M.t[V.abs] ? V.abs : '';
+  h += `<div class="ctl"><select class="pick" data-chg="abs-t" aria-label="${esc(t('absent'))}"><option value="">${esc(t('absent'))}…</option>${D.teachers.filter(x => !x.free).map(x => `<option value="${x.id}"${x.id === abs ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`;
+  if (!abs) return h;
+  const rows = ps.filter(p => tE(abs, p.id, day).length);
+  if (!rows.length) return h + `<div class="empty-state">${esc(t('noPeriodsDay'))}</div>`;
+  const lines = [t('arrTitle', dayL(day)), t('arrAbsent', tName(abs)), ''];
+  rows.forEach(p => {
+    const e = tE(abs, p.id, day)[0], [s, en] = ptime(p), cn = M.c[e.c] ? M.c[e.c].name : '', sj = sName(e.s);
+    const cands = D.teachers.filter(x => x.id !== abs && !x.free && !tE(x.id, p.id, day).length)
+      .sort((a, b) => ((b.subject && b.subject === e.s) - (a.subject && a.subject === e.s)) || dayLoad(a.id, day) - dayLoad(b.id, day));
+    let pick = V.picks[p.id]; if (!pick || !cands.find(x => x.id === pick)) pick = cands[0] ? cands[0].id : '';
+    const same = cands.filter(x => x.subject && x.subject === e.s), rest = cands.filter(x => !same.includes(x));
+    const opt = x => `<option value="${x.id}"${x.id === pick ? ' selected' : ''}>${esc(x.name)} · ${dayLoad(x.id, day)} ${esc(t('periodWord'))}</option>`;
+    h += `<div class="card sub-card"><div class="hd"><div><b>${esc(plabel(p))}</b><br><small>${esc(fmtT(s, 1))}–${esc(fmtT(en))} · ${esc(cn)} · ${esc(sj)}</small></div></div>` +
+      (cands.length ? `<select data-chg="pick-sub" data-p="${p.id}" aria-label="${esc(t('coverBy'))}">${same.length ? `<optgroup label="${esc(t('sameSubject'))}">${same.map(opt).join('')}</optgroup><optgroup label="${esc(t('otherTeachers'))}">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join('')}</select>` : `<span class="pill bad">${esc(t('noFree'))}</span>`) + '</div>';
+    lines.push(`${plabel(p)} (${fmtT(s)}–${fmtT(en)}) · ${cn} ${sj} → ${pick ? tName(pick) : '—'}`);
+  });
+  V.arrText = lines.join('\n');
+  return h + `<button class="btn pri block" data-act="copy-arr">${ic('copy')} ${esc(t('copyArr'))}</button>`;
+}
+
+function subCheck(){
+  const clash = {}; IDX.tconf.forEach(x => { const k = x.t + '|' + x.p; (clash[k] = clash[k] || { t:x.t, p:x.p, days:[], ids:new Set() }); clash[k].days.push(x.d); x.ids.forEach(i => clash[k].ids.add(i)); });
+  const empties = [];
+  D.classes.forEach(c => periodsOnly().forEach(p => { const miss = D.days.filter(d => !cellE(c.id, p.id, d)); if (miss.length) empties.push({ c, p, miss }); }));
+  const covl = {}; IDX.covl.forEach(x => { const k = x.c + '|' + x.p; (covl[k] = covl[k] || { c:x.c, p:x.p, days:[] }).days.push(x.d); });
+  const nC = Object.keys(clash).length, nO = Object.keys(covl).length;
+  const total = D.classes.length * periodsOnly().length * D.days.length, filled = total - empties.reduce((n, x) => n + x.miss.length, 0);
+  let h = `<div class="sum-tiles"><div class="tile ${nC + nO ? 'bad' : 'ok'}"><b>${nC + nO}</b><span>${esc(t('tilesClash'))}</span></div><div class="tile ${empties.length ? '' : 'ok'}"><b>${total - filled}</b><span>${esc(t('tilesEmpty'))}</span></div><div class="tile"><b>${filled}</b><span>${esc(t('tilesFilled'))} / ${total}</span></div></div>`;
+  if (!nC && !nO && !empties.length) return h + `<div class="banner">${esc(t('allGood'))}</div>`;
+  if (nC) {
+    h += `<div class="sec">${esc(t('chkClash'))}</div><div class="list">`;
+    Object.values(clash).forEach(x => {
+      const es = [...x.ids].map(i => D.slots.find(e => e.id === i)).filter(Boolean), p = M.p[x.p];
+      h += `<div class="li" style="flex-direction:column;align-items:stretch"><div class="tx"><b>${esc(tName(x.t))}</b><small>${esc(plabel(p))} · ${esc(x.days.sort(sortNum).map(dayS).join(', '))}</small></div><div class="row-actions">` +
+        es.map(e => `<button class="btn sm" data-act="cell" data-c="${e.c}" data-p="${e.p}" data-e="${e.id}">${esc(M.c[e.c] ? M.c[e.c].name : '')} · ${esc(sName(e.s))} ${ic('edit')}</button>`).join('') + '</div></div>';
+    });
+    h += '</div>';
+  }
+  if (nO) {
+    h += `<div class="sec">${esc(t('chkOverlap'))}</div><div class="list">`;
+    Object.values(covl).forEach(x => { h += `<button class="li" data-act="cell" data-c="${x.c}" data-p="${x.p}"><span class="tx"><b>${esc(M.c[x.c].name)} · ${esc(plabel(M.p[x.p]))}</b><small>${esc(x.days.sort(sortNum).map(dayS).join(', '))}</small></span><span class="pill warn">${esc(t('fix'))}</span></button>`; });
+    h += '</div>';
+  }
+  if (empties.length) {
+    h += `<div class="sec">${esc(t('chkEmpty'))}</div><div class="list">`;
+    empties.slice(0, 120).forEach(x => { h += `<button class="li" data-act="cell" data-c="${x.c.id}" data-p="${x.p.id}" data-d="${x.miss[0]}"><span class="tx"><b>${esc(x.c.name)} · ${esc(plabel(x.p))}</b><small>${esc(x.miss.map(dayS).join(', '))}</small></span><span class="go">${ic('right')}</span></button>`; });
+    h += '</div>';
+  }
+  return h;
+}
+
+function subLoad(){
+  const rows = D.teachers.filter(x => !x.free).map(x => ({ x, n:loadOf(x.id), exp:(M.o[x.post] && M.o[x.post].expected != null) ? M.o[x.post].expected : null }));
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  let h = `<div class="sum-tiles"><div class="tile"><b>${rows.length}</b><span>${esc(t('tilesTeachers'))}</span></div><div class="tile"><b>${total}</b><span>${esc(t('totalAllotted'))}</span></div></div><div class="list">`;
+  if (!rows.length) return h + `<div class="empty-state">${esc(t('noTeachers'))}</div></div>`;
+  rows.forEach(r => {
+    const cls = r.exp == null ? '' : r.n === r.exp ? 'ok' : r.n > r.exp ? 'over' : 'low';
+    const pill = r.exp == null ? '' : r.n === r.exp ? `<span class="pill ok">${esc(t('ok'))}</span>` : r.n > r.exp ? `<span class="pill bad">+${r.n - r.exp} ${esc(t('over'))}</span>` : `<span class="pill warn">−${r.exp - r.n} ${esc(t('short'))}</span>`;
+    h += `<button class="li" data-act="open-teacher" data-id="${r.x.id}" style="flex-direction:column;align-items:stretch;gap:6px"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><div class="tx"><b>${esc(r.x.name)}</b><small>${esc(M.o[r.x.post] ? M.o[r.x.post].name : '')}</small></div><div style="display:flex;gap:8px;align-items:center"><b>${r.n}${r.exp != null ? ' / ' + r.exp : ''}</b>${pill}</div></div>${r.exp != null ? `<div class="bar ${cls}"><i style="width:${Math.min(100, Math.round(r.n / (r.exp || 1) * 100))}%"></i></div>` : ''}</button>`;
+  });
+  return h + '</div>';
+}
+
+function subSchool(){
+  let h = `<form data-form="school" class="field"><label>${esc(t('schoolName'))}</label><input type="text" name="school" value="${esc(D.school)}" autocomplete="off"><label style="margin-top:10px">${esc(t('hBy'))}</label><input type="text" name="by" value="${esc(P.by || '')}" autocomplete="off" maxlength="40"><div class="hint" style="font-size:.76rem;color:var(--muted)">${esc(t('hByH'))}</div><button class="btn pri" type="submit" style="margin-top:6px">${esc(t('save'))}</button></form>`;
+  h += `<div class="field"><label>${esc(t('workDays'))}</label><div class="chips wrapc">${[1,2,3,4,5,6,7].map(d => `<button class="chip${D.days.includes(d) ? ' on' : ''}" data-act="work-day" data-d="${d}" aria-pressed="${D.days.includes(d)}">${esc(dayL(d))}</button>`).join('')}</div><div class="hint" style="font-size:.76rem;color:var(--muted)">${esc(t('workDaysH'))}</div></div>`;
+  h += `<div class="sec">${esc(t('schedules'))}</div><div class="list">` + D.schedules.map(s => { const [a, b] = [s.from, s.to].map(v => { const [m, d] = v.split('-').map(Number); return d + ' ' + t('mon')[m - 1]; }); return `<button class="li" data-act="ent-edit" data-kind="sched" data-id="${s.id}"><span class="ico">${ic('cal')}</span><span class="tx"><b>${esc(schedName(s))}</b><small>${esc(t('schedRange', a, b))}</small></span><span class="go">${ic('edit')}</span></button>`; }).join('') + '</div>';
+  h += `<div class="row-actions" style="margin-top:10px"><button class="btn sm" data-act="ent-new" data-kind="sched">${ic('plus')} ${esc(t('addSched'))}</button></div>`;
+  h += `<div class="field"><label>${esc(t('activeSched'))}</label><select data-chg="sched-mode"><option value="auto"${P.sched === 'auto' ? ' selected' : ''}>${esc(t('auto'))}</option>${D.schedules.map(s => `<option value="${s.id}"${P.sched === s.id ? ' selected' : ''}>${esc(schedName(s))}</option>`).join('')}</select></div>`;
+  return h;
+}
+
+function segControl(k, opts, cur, numeric){
+  return `<div class="segc">${opts.map(([v, l]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-act="pref" data-k="${k}" data-v="${v}"${numeric ? ' data-n="1"' : ''}>${esc(l)}</button>`).join('')}</div>`;
+}
+function subLook(){
+  const hues = [228, 262, 330, 8, 32, 150, 178, 205];
+  return `<div class="field"><label>${esc(t('lang'))}</label>${segControl('lang', [['hi', 'हिन्दी'], ['en', 'English']], P.lang)}</div>` +
+    `<div class="field"><label>${esc(t('theme'))}</label>${segControl('theme', [['auto', t('tAuto')], ['light', t('tLight')], ['dark', t('tDark')]], P.theme)}</div>` +
+    `<div class="field"><label>${esc(t('accent'))}</label><div class="swatches">${hues.map(h => `<button class="swb" style="--c:${h}" data-act="pref" data-k="hue" data-v="${h}" data-n="1" aria-pressed="${P.hue === h}" aria-label="${h}"></button>`).join('')}</div><input class="range" type="range" min="0" max="360" value="${P.hue}" data-inp="hue" data-chg="hue" aria-label="${esc(t('accent'))}"></div>` +
+    `<div class="field"><label>${esc(t('fontSize'))}</label>${segControl('font', [[0.9, t('fs1')], [1, t('fs2')], [1.12, t('fs3')], [1.25, t('fs4')]], P.font, true)}</div>` +
+    `<div class="field"><label>${esc(t('dense'))}</label>${segControl('dense', [[0, t('dCompact')], [1, t('dNormal')], [2, t('dRoomy')]], P.dense, true)}</div>` +
+    `<div class="field"><label>${esc(t('timeFmt'))}</label>${segControl('t12', [[1, t('t12')], [0, t('t24')]], P.t12, true)}</div>` +
+    `<div class="field"><label>${esc(t('cellShow'))}</label>${segControl('cell', [['both', t('cBoth')], ['subj', t('cSubj')], ['teach', t('cTeach')]], P.cell)}</div>`;
+}
+
+function csvText(){
+  const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+  const rows = [['Class', 'Day', 'Period', 'Start', 'End', 'Teacher', 'Subject']];
+  D.classes.forEach(c => D.periods.filter(p => p.kind === 'period').forEach(p => { const [s, e] = ptime(p); D.days.forEach(d => { const x = cellE(c.id, p.id, d); if (x) rows.push([c.name, dayL(d), plabel(p), s, e, tName(x.t), sName(x.s)]); }); }));
+  return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n');
+}
+function subData(){
+  const n = D.slots.length;
+  return `<div class="banner${storeOK ? '' : ' bad'}">${esc(t(storeOK ? 'storeOk' : 'storeBad'))}</div>` +
+    `<div class="sec">${esc(t('backup'))}</div><div class="list">` +
+    `<button class="li" data-act="export-json"><span class="ico">${ic('down')}</span><span class="tx"><b>${esc(t('exportJson'))}</b><small>${esc(t('importSum', D.teachers.length, D.classes.length, n))}</small></span></button>` +
+    `<button class="li" data-act="copy-json"><span class="ico">${ic('copy')}</span><span class="tx"><b>${esc(t('copyJson'))}</b></span></button>` +
+    `<button class="li" data-act="export-csv"><span class="ico">${ic('file')}</span><span class="tx"><b>${esc(t('exportCsv'))}</b></span></button></div>` +
+    `<div class="sec">${esc(t('importT'))}</div><label class="btn block" for="impfile">${ic('up')} ${esc(t('chooseFile'))}</label><input id="impfile" type="file" accept=".json,application/json,text/plain" data-chg="imp-file" hidden>` +
+    `<div class="field"><label for="imptext">${esc(t('orPaste'))}</label><textarea id="imptext" spellcheck="false"></textarea><button class="btn block" data-act="imp-text">${esc(t('importBtn'))}</button></div>` +
+    `<div class="sec">${esc(t('dangerZone'))}</div><div class="list">` +
+    `<button class="li" data-act="reset-excel"><span class="ico">${ic('refresh')}</span><span class="tx"><b>${esc(t('resetExcel'))}</b></span></button>` +
+    `<button class="li" data-act="clear-tt"><span class="ico">${ic('trash')}</span><span class="tx"><b>${esc(t('clearTT'))}</b></span></button></div>`;
+}
+function subHelp(){ return '<div class="list">' + [1,2,3,4,5,6,7,8].map(i => `<div class="li"><span class="ico">${ic('info')}</span><span class="tx" style="white-space:normal">${esc(t('help' + i))}</span></div>`).join('') + '</div>'; }
+
+/* ================= import / export ================= */
+let DL = null;
+function fallbackText(name, text){
+  showSheet(sheetHead(esc(name)) + `<div class="sheet-b"><p>${esc(t('copyText'))}</p><textarea readonly id="fbtxt">${esc(text)}</textarea></div><div class="sheet-f"><button class="btn" data-act="sheet-close">${esc(t('close'))}</button><button class="btn pri" data-act="copy-fb">${ic('copy')} ${esc(t('copy'))}</button></div>`);
+}
+function saveFile(name, text){
+  if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function') { try { if (window.AndroidBridge.saveFile(name, text)) return; } catch (e) {} }
+  if (DL) { DL.save({ filename:name, data:text }).then(() => toast(t('fileSaved')), err => { if (err && err.code === 'declined') return; fallbackText(name, text); }); return; }
+  if (!window.claude) { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type:'text/plain;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast(t('fileSaved')); return; } catch (e) {} }
+  fallbackText(name, text);
+}
+const backupText = () => JSON.stringify({ app:'timetable', v:2, saved:new Date().toISOString(), data:D, prefs:P, history:H }, null, 1);
+function askImport(text){
+  let o; try { o = JSON.parse(text); } catch (e) { return toast(t('importBad'), { err:1 }); }
+  const d = o && (o.data || o); if (!d || !Array.isArray(d.slots) || !Array.isArray(d.classes) || !Array.isArray(d.periods)) return toast(t('importBad'), { err:1 });
+  confirmSheet(t('importAsk'), t('importSum', (d.teachers || []).length, d.classes.length, d.slots.length), t('yes'), () => {
+    const it = snapUndo(), before = JSON.parse(it.s); D = sanitize(d); if (o.prefs) P = Object.assign({}, PREF0, o.prefs);
+    if (o.history && Array.isArray(o.history.log) && Array.isArray(o.history.versions)) H = Object.assign({ batch:0, vseq:0 }, o.history);
+    it.b = o.history ? null : recordChange(before, D, { ty:'bulk', op:'import', nm:t('importSum', (d.teachers || []).length, d.classes.length, d.slots.length) });
+    persistHist(); closeSheet(); afterChange(); toast(t('imported'), { undo:1 });
+  });
+}
+
+/* ================= render ================= */
+function applyPrefs(){
+  LANG = P.lang === 'en' ? 'en' : 'hi';
+  const r = document.documentElement; r.lang = LANG; r.style.setProperty('--ah', P.hue); r.style.setProperty('--fz', P.font);
+  if (P.theme === 'auto') r.removeAttribute('data-app-theme'); else r.setAttribute('data-app-theme', P.theme);
+  document.body.classList.remove('density-0', 'density-1', 'density-2'); document.body.classList.add('density-' + P.dense);
+}
+function headerHTML(){
+  const undoBtn = undoStack.length ? `<button class="icon-btn" data-act="undo" aria-label="${esc(t('undo'))}">${ic('undo')}</button>` : '';
+  if (route.sub) return `<div class="wrap"><button class="icon-btn" data-act="back" aria-label="${esc(t('back'))}">${ic('left')}</button><div class="ttl">${esc(t(TITLE[route.sub]))}</div>${undoBtn}</div>`;
+  return `<div class="wrap"><div class="brand"><b>${esc(t('app'))}</b><small>${esc(D.school)}</small></div>${undoBtn}<button class="chip" data-act="sched-pick">${ic('clock')}${esc(schedName(activeSched()))}</button></div>`;
+}
+function render(){
+  if (!D) return;
+  applyPrefs();
+  const sy = window.scrollY, xs = $('.xscroll'), xl = xs ? xs.scrollLeft : 0;
+  $('#top').innerHTML = headerHTML();
+  $('#main').innerHTML = (route.sub ? SUB[route.sub] : TAB[route.tab])();
+  const issues = IDX.tconf.length + IDX.covl.length;
+  $('#tabs').innerHTML = `<div class="wrap">${TABS.map(k => `<button class="tab" data-act="tab" data-tab="${k}"${k === route.tab ? ' aria-current="page"' : ''}><span class="pl">${ic(TAB_ICON[k])}${k === 'more' && issues ? `<i class="bdg">${issues}</i>` : ''}</span><span>${esc(t(TAB_LABEL[k]))}</span></button>`).join('')}</div>`;
+  const xs2 = $('.xscroll'); if (xs2) xs2.scrollLeft = xl;
+  window.scrollTo(0, sy);
+  if (route.tab === 'today' && !route.sub && !V.scrolled) { const n = $('.row.now'); if (n) { V.scrolled = true; n.scrollIntoView({ block:'center' }); } }
+}
+
+/* ================= events ================= */
+const A = {
+  tab: el => go(el.dataset.tab),
+  back: () => { if (V.canBack) { V.canBack = false; history.back(); } else go(route.tab); },
+  undo: () => undo(),
+  'sheet-close': () => closeSheet(),
+  'confirm-yes': () => { const f = EF && EF.yes; if (f) f(); },
+  cell: el => openCell(el.dataset.c, el.dataset.p, { e:el.dataset.e || null, d:+el.dataset.d || 0 }),
+  'ed-day': el => { const dr = ED.drafts[+el.dataset.i], d = +el.dataset.d; dr.d = dr.d.includes(d) ? dr.d.filter(x => x !== d) : [...dr.d, d].sort(sortNum); updateSheet(editorHTML()); },
+  'ed-alldays': el => { ED.drafts[+el.dataset.i].d = [...D.days]; updateSheet(editorHTML()); },
+  'ed-add': () => { const used = new Set(); ED.drafts.forEach(x => x.d.forEach(d => used.add(d))); const days = D.days.filter(d => !used.has(d)); ED.drafts.push({ id:null, t:'', s:'', d:days.length ? days : [...D.days] }); updateSheet(editorHTML()); },
+  'ed-rm': el => { ED.drafts.splice(+el.dataset.i, 1); if (!ED.drafts.length) ED.drafts.push({ id:null, t:'', s:'', d:[...D.days] }); updateSheet(editorHTML()); },
+  'ed-save': () => edSave(),
+  'today-mode': el => { setPref('todayMode', el.dataset.m); V.scrolled = false; render(); },
+  'today-day': el => { V.day = +el.dataset.d; render(); },
+  'sel-class': el => { setPref('selC', el.dataset.id); render(); },
+  'class-mode': el => { setPref('classMode', el.dataset.m); render(); },
+  'class-day': el => { V.cday = +el.dataset.d; render(); },
+  'master-day': el => { V.mday = +el.dataset.d; render(); },
+  'free-day': el => { V.fday = +el.dataset.d; V.picks = {}; render(); },
+  fmode: el => { V.fmode = el.dataset.m; render(); },
+  'copy-arr': () => copyText(V.arrText || ''),
+  'open-teacher': el => { setPref('selT', el.dataset.id); go('teacher'); },
+  'more-go': el => go('more', el.dataset.s),
+  'ent-new': el => openEntity(el.dataset.kind),
+  'ent-edit': el => openEntity(el.dataset.kind, el.dataset.id),
+  'ent-del': el => entityDelete(el.dataset.kind, el.dataset.id),
+  'ent-move': el => moveItem(el.dataset.l, el.dataset.id, +el.dataset.dir),
+  pref: el => { let v = el.dataset.v; if (el.dataset.n) v = +v; setPref(el.dataset.k, v); render(); },
+  'sched-pick': () => {
+    const cur = P.sched, opts = [['auto', t('auto')], ...D.schedules.map(s => [s.id, schedName(s)])];
+    showSheet(sheetHead(esc(t('schedPick'))) + `<div class="sheet-b"><div class="list">${opts.map(([v, l]) => `<button class="li" data-act="set-sched" data-v="${esc(v)}"><span class="ico">${v === cur ? ic('check') : ic('clock')}</span><span class="tx"><b>${esc(l)}</b>${v === 'auto' ? `<small>${esc(schedName(activeSched()))}</small>` : ''}</span></button>`).join('')}</div></div>`);
+  },
+  'set-sched': el => { setPref('sched', el.dataset.v); closeSheet(); render(); },
+  'work-day': el => { const d = +el.dataset.d; if (D.days.includes(d) && D.days.length === 1) return toast(t('workDaysH'), { err:1 }); mutate(() => { D.days = D.days.includes(d) ? D.days.filter(x => x !== d) : [...D.days, d].sort(sortNum); }); },
+  'export-json': () => saveFile('timetable-backup-' + new Date().toISOString().slice(0, 10) + '.json', backupText()),
+  'copy-json': () => copyText(backupText()),
+  'export-csv': () => saveFile('timetable.csv', csvText()),
+  'copy-fb': () => { const ta = $('#fbtxt'); if (ta) copyText(ta.value); },
+  'imp-text': () => { const v = ($('#imptext') || {}).value || ''; if (!v.trim()) return toast(t('importBad'), { err:1 }); askImport(v); },
+  'reset-excel': () => confirmSheet(t('resetExcel'), t('resetAsk'), t('yes'), () => { const it = snapUndo(), before = JSON.parse(it.s); D = sanitize(clone(SEED)); it.b = recordChange(before, D, { ty:'bulk', op:'reset' }); closeSheet(); afterChange(); toast(t('saved'), { undo:1 }); }),
+  'clear-tt': () => confirmSheet(t('clearTT'), t('clearAsk'), t('yes'), () => { const n = D.slots.length; mutate(() => { D.slots = []; }, { ty:'bulk', op:'clear', nm:String(n) }); closeSheet(); toast(t('deleted'), { undo:1 }); })
+};
+const CHG = {
+  'ed-s': el => { ED.drafts[+el.dataset.i].s = el.value; updateSheet(editorHTML()); },
+  'ed-t': el => { ED.drafts[+el.dataset.i].t = el.value; updateSheet(editorHTML()); },
+  'today-t': el => { setPref('me', el.value); render(); },
+  'today-c': el => { setPref('todayClass', el.value); render(); },
+  'sel-teacher': el => { setPref('selT', el.value); render(); },
+  'sched-mode': el => { setPref('sched', el.value); render(); },
+  'abs-t': el => { V.abs = el.value; V.picks = {}; render(); },
+  'pick-sub': el => { V.picks[el.dataset.p] = el.value; render(); },
+  hue: el => { setPref('hue', +el.value); render(); },
+  'imp-file': el => { const f = el.files && el.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => askImport(String(rd.result || '')); rd.onerror = () => toast(t('importBad'), { err:1 }); rd.readAsText(f); el.value = ''; }
+};
+Object.assign(A, HIST_A, REP_A); Object.assign(CHG, HIST_CHG);
+document.addEventListener('click', ev => { const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) f(el, ev); });
+document.addEventListener('change', ev => { const el = ev.target.closest('[data-chg]'); if (el && CHG[el.dataset.chg]) CHG[el.dataset.chg](el, ev); });
+document.addEventListener('input', ev => { const el = ev.target.closest('[data-inp="hue"]'); if (el) document.documentElement.style.setProperty('--ah', el.value); });
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest('form[data-form]'); if (!f) return; ev.preventDefault();
+  if (f.dataset.form === 'entity') entitySubmit(f);
+  else if (f.dataset.form === 'school') { const fd = new FormData(f), v = String(fd.get('school') || '').trim(); setPref('by', String(fd.get('by') || '').trim()); mutate(() => { D.school = v; }); toast(t('saved'), { undo:1 }); }
+  else if (f.dataset.form === 'version') { const nm = String(new FormData(f).get('vname') || '').trim(); addVersion(D, { name:nm }); persistHist(); closeSheet(); render(); toast(t('vSaved')); }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#sheetwrap')) closeSheet(); });
+
+/* ================= start ================= */
+(function init(){
+  const st = loadState(); D = st.data; P = st.prefs; LANG = P.lang === 'en' ? 'en' : 'hi'; reindex();
+  H = loadHist(); ensureBaseline(); persist();
+  const r = routeFromHash(); if (r) route = r;
+  render();
+  setInterval(() => { if (!$('#sheetwrap') && route.tab === 'today' && !route.sub && !document.hidden) render(); }, 30000);
+  try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {}); } catch (e) {}
+})();
+
+
+})();
+</script>
